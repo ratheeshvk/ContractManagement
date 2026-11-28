@@ -1,10 +1,11 @@
 """router.py: thin endpoints. Receive the request, delegate to the service.
-Role, owner and status checks live in the service so that refusals are audited."""
+Role, owner and status checks live in the service so that refusals are audited.
+main.py requires a valid token for every route here."""
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
-from deps import CurrentUser, get_current_user  # US-10 (temporary stub until the real one lands)
+from deps import CurrentUser, get_current_user
 
 from . import service
 from .models import ContractCreate, ContractResponse, ContractUpdate, SupplierResponse
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/api", tags=["US-01 contract request"])
 
 
 @router.get("/suppliers", response_model=list[SupplierResponse])
-def get_suppliers(_user: CurrentUser = Depends(get_current_user)):
+def get_suppliers():
     return service.list_suppliers()
 
 

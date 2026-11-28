@@ -5,6 +5,7 @@ from uuid import uuid4
 
 import pytest
 
+import audit
 from contracts import service
 from contracts.models import ContractCreate
 from deps import CurrentUser
@@ -31,7 +32,7 @@ def contract(status="DRAFT", round=0, owner=OWNER):
 def repo(monkeypatch):
     calls = {"denied": [], "updated": [], "deleted": []}
     monkeypatch.setattr(service.repository, "supplier_is_active", lambda _id: True)
-    monkeypatch.setattr(service.repository, "record_denied",
+    monkeypatch.setattr(audit.repository, "record_denied",
                         lambda cid, uid, action, status, code, msg:
                         calls["denied"].append((action, code, status)))
     monkeypatch.setattr(service.repository, "add_contract",

@@ -3,6 +3,7 @@ Every refused change is written to the audit trail before the error is raised.""
 from typing import Optional
 from uuid import UUID
 
+import audit
 from deps import CurrentUser
 from errors import BusinessRuleError, ConflictError, DomainError, ForbiddenError, NotFoundError
 
@@ -15,8 +16,7 @@ _EDITABLE = ("contract_kind", "supplier_id", "title", "contract_type", "value_us
 
 def _deny(user: CurrentUser, action: str, error: DomainError,
           contract_id: Optional[UUID] = None, status: Optional[str] = None) -> DomainError:
-    repository.record_denied(contract_id, user.user_id, action, status, error.code, error.message)
-    return error
+    return audit.deny(user.user_id, action, error, contract_id, status)
 
 
 def _require_requester(user: CurrentUser, action: str, contract_id: Optional[UUID] = None) -> None:

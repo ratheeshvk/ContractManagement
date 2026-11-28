@@ -3,12 +3,20 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from auth import tokens
 from database import get_connection
 from main import app
 
-REQUESTER1 = {"X-User-Id": "11111111-0000-0000-0000-000000000001"}
-REQUESTER2 = {"X-User-Id": "11111111-0000-0000-0000-000000000002"}
-LEGAL = {"X-User-Id": "11111111-0000-0000-0000-000000000004"}
+
+
+def bearer(user_id, role):
+    return {"Authorization": f"Bearer {tokens.issue(user_id, role)}"}
+
+
+LEGAL_ID = "11111111-0000-0000-0000-000000000004"
+REQUESTER1 = bearer("11111111-0000-0000-0000-000000000001", "REQUESTER")
+REQUESTER2 = bearer("11111111-0000-0000-0000-000000000002", "REQUESTER")
+LEGAL = bearer(LEGAL_ID, "LEGAL")
 NS_1002 = "33333333-0000-0000-0000-000000001002"  # requester1, in Procurement review
 BODY = {
     "supplier_id": "22222222-0000-0000-0000-000000000004", "title": "US-01 test contract",
@@ -71,7 +79,7 @@ def test_wrong_role_is_403_and_audited(client):
         with get_connection() as conn:
             return conn.execute(
                 "SELECT count(*) FROM audit_log WHERE actor_id = %s AND action = 'CREATE' "
-                "AND result = 'DENIED'", (LEGAL["X-User-Id"],)).fetchone()[0]
+                "AND result = 'DENIED'", (LEGAL_ID,)).fetchone()[0]
 
     before = denied_creates()
     r = client.post("/api/contracts", json=BODY, headers=LEGAL)
