@@ -36,6 +36,393 @@
 			]
 		},
 		{
+			"id": "f72d8efe-6b32-4bf3-863c-7beca4955a8b",
+			"name": "US-10 Sign in and role checks (run first)",
+			"event": [],
+			"item": [
+				{
+					"id": "17254d45-2f7e-4b5e-afb6-dd60154fcc70",
+					"name": "Login as Requester 1 (Arun Kumar)",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"requester1@northstar.test\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "104c98f0-27e7-4168-b470-8eac2555e6a0",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('requester1@northstar.test');",
+									"  pm.collectionVariables.set('requester1Token', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "54dcf806-077b-4e0e-a54f-80d70080e63f",
+					"name": "Login as Requester 2 (Neha Patel)",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"requester2@northstar.test\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "918227e4-938f-4e13-ba36-95bfc395550a",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('requester2@northstar.test');",
+									"  pm.collectionVariables.set('requester2Token', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "5ca2cd85-ae18-4b62-b6ab-41f549633043",
+					"name": "Login as Legal (Ravi Kumar)",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"legal@northstar.test\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "2c1622e8-7b78-4b53-9496-4114ce0f7338",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('legal@northstar.test');",
+									"  pm.collectionVariables.set('legalToken', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "8daa9ebc-329f-427a-a37e-cf45b8d3661f",
+					"name": "Login as Auditor (Sam Wilson)",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"auditor@northstar.test\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "cd6199d6-5d6f-4f41-8ec4-71e641bd80a8",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('auditor@northstar.test');",
+									"  pm.collectionVariables.set('auditorToken', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "2487632e-d0d5-4723-a0d1-f5abea8c5d97",
+					"name": "Login - unknown email -> 401",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"nobody@northstar.test\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "c9c86222-1a99-4257-aa21-8386fcfa14b3",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 INVALID_LOGIN', () => {",
+									"  pm.response.to.have.status(401);",
+									"  pm.expect(pm.response.json().error.code).to.eql('INVALID_LOGIN');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "29898286-1d83-4e4d-9180-080a34e51404",
+					"name": "Me",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me"
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{legalToken}}"
+							}
+						]
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "cc0d1869-3004-49a3-be6d-07299e8cba13",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with the caller and role from the database', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.json().role).to.eql('LEGAL');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "75b8dd17-6042-498e-964c-dd8f3a3ecf59",
+					"name": "Me - no token -> 401",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me"
+							]
+						},
+						"method": "GET"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "9b7d4e6d-6b5f-4fa1-b62c-5361118e257a",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 UNAUTHENTICATED', () => {",
+									"  pm.response.to.have.status(401);",
+									"  pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "c5fb6634-33bc-45b2-971a-889cb5fdd0b1",
+					"name": "Me - bad token -> 401",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me"
+							]
+						},
+						"method": "GET",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer not-a-real-token"
+							}
+						]
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "572c52ef-b313-4f94-bdca-85b3d51a2ab2",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 UNAUTHENTICATED', () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "210579e1-27b3-4351-a6a3-70d66649521a",
+					"name": "Delete NS-1002 as Auditor -> 403 (audited DENIED)",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{submittedContractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{submittedContractId}}"
+							]
+						},
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{auditorToken}}"
+							}
+						]
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "c5a3c0db-52a5-47ee-ae09-705b54eddf8b",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 ROLE_NOT_ALLOWED', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
 			"id": "55f545b4-452b-41eb-ac84-31325b272b5f",
 			"name": "US-01 Create a contract request",
 			"item": [
@@ -55,8 +442,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							}
 						],
 						"method": "GET"
@@ -137,8 +524,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -189,8 +576,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester2Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester2Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -236,8 +623,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -283,8 +670,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -330,8 +717,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{legalId}}"
+								"key": "Authorization",
+								"value": "Bearer {{legalToken}}"
 							},
 							{
 								"key": "Content-Type",
@@ -378,8 +765,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -427,8 +814,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester2Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester2Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -475,8 +862,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -523,8 +910,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							}
 						],
 						"method": "DELETE"
@@ -563,8 +950,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							}
 						],
 						"method": "DELETE"
@@ -600,8 +987,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							}
 						],
 						"method": "DELETE"
@@ -640,8 +1027,8 @@
 						},
 						"header": [
 							{
-								"key": "X-User-Id",
-								"value": "{{requester1Id}}"
+								"key": "Authorization",
+								"value": "Bearer {{requester1Token}}"
 							},
 							{
 								"key": "Content-Type",
@@ -762,6 +1149,42 @@
 			"type": "any",
 			"value": "",
 			"key": "contractId"
+		},
+		{
+			"description": {
+				"content": "Set by \"Login\" in the US-10 folder",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "",
+			"key": "requester1Token"
+		},
+		{
+			"description": {
+				"content": "Set by \"Login\" in the US-10 folder",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "",
+			"key": "requester2Token"
+		},
+		{
+			"description": {
+				"content": "Set by \"Login\" in the US-10 folder",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "",
+			"key": "legalToken"
+		},
+		{
+			"description": {
+				"content": "Set by \"Login\" in the US-10 folder",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "",
+			"key": "auditorToken"
 		}
 	],
 	"info": {
@@ -769,7 +1192,7 @@
 		"name": "Northstar CLM v1",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
 		"description": {
-			"content": "Endpoints from the Solution Design. Run against the seeded database (`make db-reset`).\n\nUntil token login (US-10) lands, every request sends `X-User-Id` with a seeded user's id; the role comes from the database.\n\nRun the US-01 folder top to bottom: \"Create contract\" stores `contractId`, which the edit and delete requests use.",
+			"content": "Endpoints from the Solution Design. Run against the seeded database (`make db-reset`).\n\nRun the US-10 folder first: each \"Login\" request stores a bearer token (`requester1Token`, `legalToken`, ...) that later requests send as `Authorization: Bearer ...`. The role always comes from the database.\n\nRun the US-01 folder top to bottom: \"Create contract\" stores `contractId`, which the edit and delete requests use.",
 			"type": "text/plain"
 		}
 	}

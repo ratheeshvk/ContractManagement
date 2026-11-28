@@ -1,13 +1,13 @@
 """repository.py: the only place that knows SQL. Parameterized (%s), never string-built.
 Uses the team's database.get_connection(); rows come back as dicts via dict_row.
 One connection = one transaction, so a contract change and its audit row are saved together."""
-import json
 from typing import Optional
 from uuid import UUID
 
 from psycopg.rows import dict_row
 
 from database import get_connection
+from repository import write_audit
 
 _CONTRACT_SELECT = """
     SELECT c.id, c.contract_number, c.contract_kind, c.status, c.round, c.supplier_id,
@@ -18,20 +18,6 @@ _CONTRACT_SELECT = """
     FROM contracts c
     JOIN users u ON u.id = c.owner_id
 """
-
-
-def _audit(cursor, actor_id: UUID, contract_id: Optional[UUID], action: str,
-           from_status: Optional[str], to_status: Optional[str],
-           result: str = "ALLOWED", detail: Optional[dict] = None) -> None:
-    cursor.execute(
-        """
-        INSERT INTO audit_log (contract_id, actor_id, action, from_status, to_status,
-                               result, detail)
-        VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb)
-        """,
-        (contract_id, actor_id, action, from_status, to_status, result,
-         json.dumps(detail or {}, default=str)),
-    )
 
 
 def get_active_suppliers() -> list[dict]:
@@ -69,8 +55,8 @@ def add_contract(fields: dict, owner_id: UUID) -> dict:
              fields["auto_renew"]),
         )
         created = cur.fetchone()
-        _audit(cur, owner_id, created["id"], "CREATE", None, "DRAFT",
-               detail={"contract_number": created["contract_number"], "fields": fields})
+        write_audit(cur, owner_id, created["id"], "CREATE", None, "DRAFT",
+                    detail={"contract_number": created["contract_number"], "fields": fields})
         cur.execute(_CONTRACT_SELECT + " WHERE c.id = %s", (created["id"],))
         return cur.fetchone()
 
@@ -94,7 +80,7 @@ def update_draft_contract(contract_id: UUID, fields: dict, user_id: UUID,
         )
         if cur.rowcount == 0:
             return None
-        _audit(cur, user_id, contract_id, "EDIT", "DRAFT", "DRAFT", detail={"changes": changes})
+        write_audit(cur, user_id, contract_id, "EDIT", "DRAFT", "DRAFT", detail={"changes": changes})
         cur.execute(_CONTRACT_SELECT + " WHERE c.id = %s", (contract_id,))
         return cur.fetchone()
 
@@ -110,14 +96,6 @@ def delete_draft_contract(contract_id: UUID, user_id: UUID, contract_number: str
         if cur.rowcount == 0:
             conn.rollback()
             return False
-        _audit(cur, user_id, contract_id, "DELETE", "DRAFT", None,
-               detail={"contract_number": contract_number})
+        write_audit(cur, user_id, contract_id, "DELETE", "DRAFT", None,
+                    detail={"contract_number": contract_number})
         return True
-
-
-def record_denied(contract_id: Optional[UUID], user_id: UUID, action: str, status: Optional[str],
-                  code: str, message: str) -> None:
-    """A refused attempt: own transaction, so it is kept even though the action is not."""
-    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
-        _audit(cur, user_id, contract_id, action, status, status, result="DENIED",
-               detail={"code": code, "message": message})

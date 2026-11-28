@@ -105,10 +105,31 @@ Production build: `npm run build` (output in `dist/`).
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Health check |
+| POST | `/api/auth/login` | Mock login with a seeded email; returns a bearer token (no token needed) |
+| GET | `/api/me` | The signed-in user and role |
 | GET | `/api/suppliers` | Active suppliers for the contract form |
 | POST | `/api/contracts` | Requester creates a STANDALONE or MASTER contract in Draft (201) |
 | PUT | `/api/contracts/{id}` | Owner edits a Draft |
 | DELETE | `/api/contracts/{id}` | Owner deletes a Draft that was never submitted (204) |
 
-Until token login (US-10) lands, send `X-User-Id: <seeded user id>`; the role is read from the
-database. Errors always use `{"error": {"code", "message", "status"}}`.
+### Signing in (US-10)
+
+Set `AUTH_SECRET` in `.env` (see `backend/.env.example`), then sign in with a seeded email:
+
+```bash
+curl -s -X POST localhost:8000/api/auth/login -H 'Content-Type: application/json' \
+     -d '{"email": "requester1@northstar.test"}'
+# {"access_token": "eyJ...", "token_type": "bearer", "user": {...}}
+```
+
+Send the token on every other `/api` call as `Authorization: Bearer <access_token>` (in Swagger,
+use **Authorize**). The token identifies the user; the role is always re-read from the database.
+
+- No or invalid token: 401. Expired token: 401 `TOKEN_EXPIRED` (lifetime: `AUTH_TOKEN_HOURS`, default 8).
+- Role not allowed: 403, and a `DENIED` row is written to `audit_log`; nothing else changes.
+- Action not valid for the contract's status: 409 with a clear message.
+- New routers are registered in `main.py` with the `get_current_user` dependency, so no `/api`
+  route is reachable without a token. Use `deps.require_role(..., action=...)` for single-role
+  endpoints and `audit.deny(...)` for refusals inside services.
+
+Errors always use `{"error": {"code", "message", "status"}}`.
