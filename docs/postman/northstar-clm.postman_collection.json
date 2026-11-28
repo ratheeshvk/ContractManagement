@@ -1,423 +1,776 @@
 {
-  "info": {
-    "name": "Northstar CLM v1",
-    "_postman_id": "6d1f3c2a-8b4e-4f7a-9c21-0e5a7d3b1c01",
-    "description": "Endpoints from the Solution Design. Run against the seeded database (`make db-reset`).\n\nUntil token login (US-10) lands, every request sends `X-User-Id` with a seeded user's id; the role comes from the database.\n\nRun the US-01 folder top to bottom: \"Create contract\" stores `contractId`, which the edit and delete requests use.",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
-  },
-  "variable": [
-    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
-    { "key": "requester1Id", "value": "11111111-0000-0000-0000-000000000001", "description": "Arun Kumar, REQUESTER" },
-    { "key": "requester2Id", "value": "11111111-0000-0000-0000-000000000002", "description": "Neha Patel, REQUESTER" },
-    { "key": "procurementId", "value": "11111111-0000-0000-0000-000000000003", "description": "Dana Lee, PROCUREMENT" },
-    { "key": "legalId", "value": "11111111-0000-0000-0000-000000000004", "description": "Ravi Kumar, LEGAL" },
-    { "key": "financeId", "value": "11111111-0000-0000-0000-000000000005", "description": "Maria Chen, FINANCE" },
-    { "key": "auditorId", "value": "11111111-0000-0000-0000-000000000006", "description": "Sam Wilson, AUDITOR" },
-    { "key": "supplierId", "value": "22222222-0000-0000-0000-000000000004", "description": "Delta Office Supplies" },
-    { "key": "submittedContractId", "value": "33333333-0000-0000-0000-000000001002", "description": "NS-1002, owned by requester1, in PROCUREMENT_REVIEW" },
-    { "key": "contractId", "value": "", "description": "Set by \"Create contract\"" }
-  ],
-  "item": [
-    {
-      "name": "Health",
-      "request": { "method": "GET", "url": "{{baseUrl}}/health" },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('200 ok', () => {",
-              "  pm.response.to.have.status(200);",
-              "  pm.expect(pm.response.json().status).to.eql('ok');",
-              "});"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "US-01 Create a contract request",
-      "item": [
-        {
-          "name": "List suppliers",
-          "request": {
-            "method": "GET",
-            "header": [{ "key": "X-User-Id", "value": "{{requester1Id}}" }],
-            "url": "{{baseUrl}}/api/suppliers"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('200 with active suppliers', () => {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().map(s => s.name)).to.include('Delta Office Supplies');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create contract — no user → 401",
-          "request": {
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Stationery 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('401 UNAUTHENTICATED', () => {",
-                  "  pm.response.to.have.status(401);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create contract",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester1Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Stationery 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('201 Draft owned by the caller', () => {",
-                  "  pm.response.to.have.status(201);",
-                  "  const body = pm.response.json();",
-                  "  pm.expect(body.status).to.eql('DRAFT');",
-                  "  pm.expect(body.round).to.eql(0);",
-                  "  pm.expect(body.contract_number).to.match(/^NS-\\d+$/);",
-                  "  pm.expect(body.owner.id).to.eql(pm.collectionVariables.get('requester1Id'));",
-                  "  pm.collectionVariables.set('contractId', body.id);",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create master contract",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester2Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contract_kind\": \"MASTER\",\n  \"supplier_id\": \"22222222-0000-0000-0000-000000000001\",\n  \"title\": \"Apex Managed Services master agreement 2027\",\n  \"contract_type\": \"MANAGED_SERVICES\",\n  \"value_usd\": 250000,\n  \"value_ceiling_usd\": 250000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 60,\n  \"auto_renew\": true\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('201 MASTER in Draft', () => {",
-                  "  pm.response.to.have.status(201);",
-                  "  pm.expect(pm.response.json().contract_kind).to.eql('MASTER');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create contract — missing title → 400",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester1Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('400 names the title field', () => {",
-                  "  pm.response.to.have.status(400);",
-                  "  pm.expect(pm.response.json().error.fields.map(f => f.field)).to.include('title');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create contract — end before start → 400",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester1Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Bad dates\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2026-06-01\"\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('400 names the end_date field', () => {",
-                  "  pm.response.to.have.status(400);",
-                  "  pm.expect(pm.response.json().error.fields[0].field).to.eql('end_date');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Create contract — as Legal → 403",
-          "request": {
-            "method": "POST",
-            "header": [
-              { "key": "X-User-Id", "value": "{{legalId}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Not allowed\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('403 ROLE_NOT_ALLOWED', () => {",
-                  "  pm.response.to.have.status(403);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Edit Draft",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester1Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Stationery and paper 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 6500,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts/{{contractId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('200 with the new values', () => {",
-                  "  pm.response.to.have.status(200);",
-                  "  pm.expect(pm.response.json().title).to.eql('Stationery and paper 2027');",
-                  "  pm.expect(pm.response.json().value_usd).to.eql('6500.00');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Edit Draft — not the owner → 403",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester2Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Hijack\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts/{{contractId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('403 NOT_OWNER', () => {",
-                  "  pm.response.to.have.status(403);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Edit submitted contract (NS-1002) → 409",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester1Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Regional logistics services\",\n  \"contract_type\": \"LOGISTICS\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2028-12-31\"\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts/{{submittedContractId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('409 NOT_DRAFT', () => {",
-                  "  pm.response.to.have.status(409);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Delete submitted contract (NS-1002) → 409",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "X-User-Id", "value": "{{requester1Id}}" }],
-            "url": "{{baseUrl}}/api/contracts/{{submittedContractId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('409 NOT_DRAFT', () => {",
-                  "  pm.response.to.have.status(409);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Delete Draft",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "X-User-Id", "value": "{{requester1Id}}" }],
-            "url": "{{baseUrl}}/api/contracts/{{contractId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('204 deleted', () => pm.response.to.have.status(204));"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Delete Draft again → 404",
-          "request": {
-            "method": "DELETE",
-            "header": [{ "key": "X-User-Id", "value": "{{requester1Id}}" }],
-            "url": "{{baseUrl}}/api/contracts/{{contractId}}"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('404 CONTRACT_NOT_FOUND', () => {",
-                  "  pm.response.to.have.status(404);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Edit with a bad id → 400",
-          "request": {
-            "method": "PUT",
-            "header": [
-              { "key": "X-User-Id", "value": "{{requester1Id}}" },
-              { "key": "Content-Type", "value": "application/json" }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"x\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
-            },
-            "url": "{{baseUrl}}/api/contracts/not-a-uuid"
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('400 VALIDATION_ERROR', () => {",
-                  "  pm.response.to.have.status(400);",
-                  "  pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
-                  "});"
-                ]
-              }
-            }
-          ]
-        }
-      ]
-    }
-  ]
+	"_": {
+		"postman_id": "6d1f3c2a-8b4e-4f7a-9c21-0e5a7d3b1c01"
+	},
+	"item": [
+		{
+			"id": "671fe904-ebec-400d-8920-417109bfc600",
+			"name": "Health",
+			"request": {
+				"url": {
+					"raw": "{{baseUrl}}/health",
+					"host": [
+						"{{baseUrl}}"
+					],
+					"path": [
+						"health"
+					]
+				},
+				"method": "GET"
+			},
+			"response": [],
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"id": "89093439-0eb0-4a2a-bdd2-287afb486122",
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('200 ok', () => {",
+							"  pm.response.to.have.status(200);",
+							"  pm.expect(pm.response.json().status).to.eql('ok');",
+							"});"
+						]
+					}
+				}
+			]
+		},
+		{
+			"id": "55f545b4-452b-41eb-ac84-31325b272b5f",
+			"name": "US-01 Create a contract request",
+			"item": [
+				{
+					"id": "2d4bfe15-8892-469c-ae3f-9fe553a286ca",
+					"name": "List suppliers",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/suppliers",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"suppliers"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							}
+						],
+						"method": "GET"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "ceee7322-7356-44a0-a71d-306203966707",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with active suppliers', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.json().map(s => s.name)).to.include('Delta Office Supplies');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "18ec5d24-6878-43da-a90f-b418c2db9e02",
+					"name": "Create contract - no user -> 401",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "POST",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Stationery 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "a7c34e73-57db-491e-a6bc-8179ded77ba7",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 UNAUTHENTICATED', () => {",
+									"  pm.response.to.have.status(401);",
+									"  pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "b7e60032-fe68-4084-b63a-c7cea1121abe",
+					"name": "Create contract",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "POST",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Stationery 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "d20d38c8-1fde-4e3a-8f4f-d7c4db5c6a84",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 Draft owned by the caller', () => {",
+									"  pm.response.to.have.status(201);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.status).to.eql('DRAFT');",
+									"  pm.expect(body.round).to.eql(0);",
+									"  pm.expect(body.contract_number).to.match(/^NS-\\d+$/);",
+									"  pm.expect(body.owner.id).to.eql(pm.collectionVariables.get('requester1Id'));",
+									"  pm.collectionVariables.set('contractId', body.id);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a2417a24-a768-4386-9cc4-836e8daffa67",
+					"name": "Create master contract",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester2Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "POST",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"MASTER\",\n  \"supplier_id\": \"22222222-0000-0000-0000-000000000001\",\n  \"title\": \"Apex Managed Services master agreement 2027\",\n  \"contract_type\": \"MANAGED_SERVICES\",\n  \"value_usd\": 250000,\n  \"value_ceiling_usd\": 250000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 60,\n  \"auto_renew\": true\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "abd2cbc2-45c8-4457-a1f5-ed000293e0ee",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 MASTER in Draft', () => {",
+									"  pm.response.to.have.status(201);",
+									"  pm.expect(pm.response.json().contract_kind).to.eql('MASTER');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "54f6d07a-c424-4cb0-8037-e80d7cdd319e",
+					"name": "Create contract - missing title -> 400",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "POST",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "16b52036-c75e-43c4-8423-af8e18b68eb9",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 names the title field', () => {",
+									"  pm.response.to.have.status(400);",
+									"  pm.expect(pm.response.json().error.fields.map(f => f.field)).to.include('title');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a0c4f6cc-8657-4327-8598-c238dcbc7e1f",
+					"name": "Create contract - end before start -> 400",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "POST",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Bad dates\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2026-06-01\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "17861557-6c69-43bd-b1ec-c416f3e03555",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 names the end_date field', () => {",
+									"  pm.response.to.have.status(400);",
+									"  pm.expect(pm.response.json().error.fields[0].field).to.eql('end_date');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "61692274-2564-4a84-a179-e72dc20eedb1",
+					"name": "Create contract - as Legal -> 403",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{legalId}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "POST",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Not allowed\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "c1338731-3e3f-4781-bdb7-61fb8fec5227",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 ROLE_NOT_ALLOWED', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a02515a3-1bb6-416b-905c-16f270ac9b4e",
+					"name": "Edit Draft",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "PUT",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Stationery and paper 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 6500,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "3363c95d-ffe4-4683-9930-e9dd6c3eda95",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with the new values', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.json().title).to.eql('Stationery and paper 2027');",
+									"  pm.expect(pm.response.json().value_usd).to.eql('6500.00');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "106035ca-9073-464c-b0cd-83ed4e8b16f6",
+					"name": "Edit Draft - not the owner -> 403",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester2Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "PUT",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Hijack\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "62ed5366-46ec-4b02-976f-967731001fd5",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 NOT_OWNER', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "76b072cb-a23d-40df-a8a5-31feed49d218",
+					"name": "Edit submitted contract (NS-1002) -> 409",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{submittedContractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{submittedContractId}}"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "PUT",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Regional logistics services\",\n  \"contract_type\": \"LOGISTICS\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2028-12-31\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "b7c3a4e9-8a90-41b7-857a-687f44c7f8d1",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_DRAFT', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "74dfea6f-6468-4675-8a44-85b31dd27046",
+					"name": "Delete submitted contract (NS-1002) -> 409",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{submittedContractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{submittedContractId}}"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							}
+						],
+						"method": "DELETE"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "2de76916-1b57-4719-9178-0f4d4336a74a",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_DRAFT', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "74742eb2-9a4f-4090-957c-e7fb8200f572",
+					"name": "Delete Draft",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							}
+						],
+						"method": "DELETE"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "6a7b097e-88a0-446a-8036-6aff7fe8fd60",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('204 deleted', () => pm.response.to.have.status(204));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "152c3c79-6a2e-4528-a81f-66d7c03a085f",
+					"name": "Delete Draft again -> 404",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							}
+						],
+						"method": "DELETE"
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "7911b46e-7c20-42bc-8d00-afbaaf9e12ba",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('404 CONTRACT_NOT_FOUND', () => {",
+									"  pm.response.to.have.status(404);",
+									"  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "73219df1-b7ed-4c3a-841c-a80fd8856976",
+					"name": "Edit with a bad id -> 400",
+					"request": {
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/not-a-uuid",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"not-a-uuid"
+							]
+						},
+						"header": [
+							{
+								"key": "X-User-Id",
+								"value": "{{requester1Id}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"method": "PUT",
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"x\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\"\n}"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"id": "5c4cddd5-5b23-4c83-860b-d3fa101739aa",
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 VALIDATION_ERROR', () => {",
+									"  pm.response.to.have.status(400);",
+									"  pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			],
+			"event": []
+		}
+	],
+	"event": [],
+	"variable": [
+		{
+			"type": "any",
+			"value": "http://127.0.0.1:8000",
+			"key": "baseUrl"
+		},
+		{
+			"description": {
+				"content": "Arun Kumar, REQUESTER",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "11111111-0000-0000-0000-000000000001",
+			"key": "requester1Id"
+		},
+		{
+			"description": {
+				"content": "Neha Patel, REQUESTER",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "11111111-0000-0000-0000-000000000002",
+			"key": "requester2Id"
+		},
+		{
+			"description": {
+				"content": "Dana Lee, PROCUREMENT",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "11111111-0000-0000-0000-000000000003",
+			"key": "procurementId"
+		},
+		{
+			"description": {
+				"content": "Ravi Kumar, LEGAL",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "11111111-0000-0000-0000-000000000004",
+			"key": "legalId"
+		},
+		{
+			"description": {
+				"content": "Maria Chen, FINANCE",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "11111111-0000-0000-0000-000000000005",
+			"key": "financeId"
+		},
+		{
+			"description": {
+				"content": "Sam Wilson, AUDITOR",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "11111111-0000-0000-0000-000000000006",
+			"key": "auditorId"
+		},
+		{
+			"description": {
+				"content": "Delta Office Supplies",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "22222222-0000-0000-0000-000000000004",
+			"key": "supplierId"
+		},
+		{
+			"description": {
+				"content": "NS-1002, owned by requester1, in PROCUREMENT_REVIEW",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "33333333-0000-0000-0000-000000001002",
+			"key": "submittedContractId"
+		},
+		{
+			"description": {
+				"content": "Set by \"Create contract\"",
+				"type": "text/plain"
+			},
+			"type": "any",
+			"value": "",
+			"key": "contractId"
+		}
+	],
+	"info": {
+		"_postman_id": "6d1f3c2a-8b4e-4f7a-9c21-0e5a7d3b1c01",
+		"name": "Northstar CLM v1",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"description": {
+			"content": "Endpoints from the Solution Design. Run against the seeded database (`make db-reset`).\n\nUntil token login (US-10) lands, every request sends `X-User-Id` with a seeded user's id; the role comes from the database.\n\nRun the US-01 folder top to bottom: \"Create contract\" stores `contractId`, which the edit and delete requests use.",
+			"type": "text/plain"
+		}
+	}
 }
