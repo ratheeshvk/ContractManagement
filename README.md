@@ -25,6 +25,8 @@ Rules:
 - Lowercase letters, numbers, and hyphens only. No spaces, underscores, or names.
 - Keep it short and descriptive (2-5 words).
 - Don't commit directly to `main`; open a pull request from your branch.
+- `main` is protected: direct pushes, force-pushes, and deletion are blocked. Changes land via PR.
+- Branch names are enforced by the `Branch naming` GitHub Action on every pull request.
 
 Valid names match: `^(feature|bug|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$`
 
