@@ -1,2 +1,0 @@
--- Contract Management schema.
--- Add CREATE TABLE statements here, then seed data in sql/seed_*.sql files.

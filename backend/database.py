@@ -10,9 +10,13 @@ from psycopg import connect
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
-def get_connection():
-    """Return a PostgreSQL connection using DATABASE_URL from .env."""
-    database_url = os.getenv("DATABASE_URL")
+def get_connection(env_var: str = "DATABASE_URL", autocommit: bool = False):
+    """Return a PostgreSQL connection using the URL in env_var from .env.
+
+    Use it as `with get_connection() as conn:` — the block is one transaction:
+    committed on success, rolled back on an exception, then closed.
+    """
+    database_url = os.getenv(env_var)
     if database_url is None:
-        raise RuntimeError("DATABASE_URL is not set")
-    return connect(database_url)
+        raise RuntimeError(f"{env_var} is not set")
+    return connect(database_url, autocommit=autocommit)

@@ -4,9 +4,12 @@ from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import service
+from contracts.router import router as contracts_router
+from errors import install_error_handlers
 from models import HealthStatus
 
 app = FastAPI(title="Contract Management")
+install_error_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -25,3 +28,4 @@ def health():
 
 
 app.include_router(api)
+app.include_router(contracts_router)

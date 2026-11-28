@@ -5,7 +5,7 @@ FastAPI backend, PostgreSQL database, and React (Vite) frontend.
 ```
 backend/    FastAPI app (API -> Service -> Repository -> DB, Pydantic models)
 frontend/   React + TypeScript app
-sql/        Schema and seed scripts
+database/   Schema and seed scripts (PostgreSQL)
 docs/       Screenshots, recordings, and other project documents
 ```
 
@@ -40,33 +40,31 @@ git checkout -b feature/contract-list
 
 - Python 3.11+
 - Node.js 20+
-- PostgreSQL 14+
+- PostgreSQL 14+ (the team default is the local Docker Postgres on port 5434) and `psql`
 
 ## 1. Database
 
-Create a database and load the schema:
-
-```bash
-createdb contract_management
-
-psql contract_management -f sql/projectschema.sql
-```
-
-Or, once the backend is set up (step 2), run `python init_db.py` from `backend/` to apply the same schema file.
-
-## 2. Backend
-
-Create a `.env` file at the **repository root** (not inside `backend/`):
+Create a `.env` file at the **repository root** (not inside `backend/`) and set
+`SUPERUSER_DATABASE_URL` to a superuser on your Postgres:
 
 ```bash
 cp backend/.env.example .env
 ```
 
-Edit `DATABASE_URL` to match your database:
+Then, from the repository root:
 
+```bash
+make db-setup    # create roles + northstar_clm, create tables, load sample data
+make db-verify   # tables, users per role, contracts per status
+make db-reset    # drop northstar_clm and rebuild it from scratch
+make db-test     # schema and seed checks against the real database
 ```
-DATABASE_URL=postgresql://postgres:<password>@localhost:5432/contract_management
-```
+
+The scripts, tables and seed data are described in [`database/README.md`](database/README.md).
+Seeded users (mock login): `requester1@`, `requester2@`, `procurement@`, `legal@`,
+`finance@`, `auditor@northstar.test`.
+
+## 2. Backend
 
 Install dependencies and start the API:
 
@@ -107,3 +105,10 @@ Production build: `npm run build` (output in `dist/`).
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Health check |
+| GET | `/api/suppliers` | Active suppliers for the contract form |
+| POST | `/api/contracts` | Requester creates a STANDALONE or MASTER contract in Draft (201) |
+| PUT | `/api/contracts/{id}` | Owner edits a Draft |
+| DELETE | `/api/contracts/{id}` | Owner deletes a Draft that was never submitted (204) |
+
+Until token login (US-10) lands, send `X-User-Id: <seeded user id>`; the role is read from the
+database. Errors always use `{"error": {"code", "message", "status"}}`.
