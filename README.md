@@ -1,0 +1,107 @@
+# Contract Management System
+
+FastAPI backend, PostgreSQL database, and React (Vite) frontend.
+
+```
+backend/    FastAPI app (API -> Service -> Repository -> DB, Pydantic models)
+frontend/   React + TypeScript app
+sql/        Schema and seed scripts
+docs/       Screenshots, recordings, and other project documents
+```
+
+## Branch naming
+
+Branch off `main` and use one of these three prefixes only:
+
+| Prefix | Use for | Example |
+|---|---|---|
+| `feature/` | New functionality or enhancements | `feature/contract-list` |
+| `bug/` | Fixing something that doesn't work as intended | `bug/contract-date-filter` |
+| `hotfix/` | Urgent fix for a broken `main` (build fails, app won't start) | `hotfix/header-import` |
+
+Rules:
+
+- Format: `<prefix>/<short-description>`
+- Lowercase letters, numbers, and hyphens only. No spaces, underscores, or names.
+- Keep it short and descriptive (2-5 words).
+- Don't commit directly to `main`; open a pull request from your branch.
+
+Valid names match: `^(feature|bug|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$`
+
+```bash
+git checkout main
+git pull
+git checkout -b feature/contract-list
+```
+
+## Prerequisites
+
+- Python 3.11+
+- Node.js 20+
+- PostgreSQL 14+
+
+## 1. Database
+
+Create a database and load the schema:
+
+```bash
+createdb contract_management
+
+psql contract_management -f sql/projectschema.sql
+```
+
+Or, once the backend is set up (step 2), run `python init_db.py` from `backend/` to apply the same schema file.
+
+## 2. Backend
+
+Create a `.env` file at the **repository root** (not inside `backend/`):
+
+```bash
+cp backend/.env.example .env
+```
+
+Edit `DATABASE_URL` to match your database:
+
+```
+DATABASE_URL=postgresql://postgres:<password>@localhost:5432/contract_management
+```
+
+Install dependencies and start the API:
+
+```bash
+cd backend
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+uvicorn main:app --reload
+```
+
+- API: http://localhost:8000
+- Swagger docs: http://localhost:8000/docs
+
+Run the tests:
+
+```bash
+pytest
+```
+
+## 3. Frontend
+
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open http://localhost:5173. The app calls the API at `http://localhost:8000` by default; set `VITE_API_URL` to point it elsewhere.
+
+Production build: `npm run build` (output in `dist/`).
+
+## APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Health check |
