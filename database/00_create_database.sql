@@ -1,6 +1,6 @@
 -- Northstar Supplier CLM v1: database and roles.
 -- Run with psql as a superuser against the "postgres" database:
---   psql "$SUPERUSER_DATABASE_URL" -f sql/00_create_database.sql
+--   psql "$SUPERUSER_DATABASE_URL" -f database/00_create_database.sql
 -- Safe to re-run. Passwords are local-only and must match .env.
 
 DO $$

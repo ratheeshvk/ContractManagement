@@ -1,5 +1,5 @@
 -- Northstar Supplier CLM v1 seed data (synthetic).
--- Run as clm_app against northstar_clm after projectschema.sql. Safe to re-run:
+-- Run as clm_app against northstar_clm after 01-03. Safe to re-run:
 -- rows are keyed on email, supplier name, contract_number, (contract_id, version),
 -- (contract_id, round, step), and detail->>'seed_key' for audit rows.
 -- Fixed UUIDs keep test fixtures and storage paths stable across resets.

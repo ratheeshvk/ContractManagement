@@ -7,7 +7,7 @@ import pytest
 
 from database import get_connection
 
-SEED_FILE = Path(__file__).resolve().parents[2] / "sql" / "seed_data.sql"
+SEED_FILE = Path(__file__).resolve().parents[2] / "database" / "04_sample_data.sql"
 
 TABLES = {
     "users", "suppliers", "contracts", "contract_documents",
