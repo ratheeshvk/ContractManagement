@@ -1,0 +1,25 @@
+name: Branch naming
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+jobs:
+  validate:
+    name: Validate branch name
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check PR head branch against strategy
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          PATTERN='^(feature|bug|hotfix)/[a-z0-9]+(-[a-z0-9]+)*$'
+          echo "Checking branch: ${BRANCH}"
+          if [[ ! "${BRANCH}" =~ ${PATTERN} ]]; then
+            echo "::error::Invalid branch name '${BRANCH}'."
+            echo "Use: feature/<desc>, bug/<desc>, or hotfix/<desc>"
+            echo "Examples: feature/contract-list, bug/date-filter, hotfix/header-import"
+            echo "Pattern: ${PATTERN}"
+            exit 1
+          fi
+          echo "Branch name OK."
