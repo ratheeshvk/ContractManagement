@@ -40,33 +40,35 @@ git checkout -b feature/contract-list
 
 - Python 3.11+
 - Node.js 20+
-- PostgreSQL 14+
+- PostgreSQL 14+ (the team default is the local Docker Postgres on port 5434) and `psql`
 
 ## 1. Database
 
-Create a database and load the schema:
-
-```bash
-createdb contract_management
-
-psql contract_management -f sql/projectschema.sql
-```
-
-Or, once the backend is set up (step 2), run `python init_db.py` from `backend/` to apply the same schema file.
-
-## 2. Backend
-
-Create a `.env` file at the **repository root** (not inside `backend/`):
+Create a `.env` file at the **repository root** (not inside `backend/`) and set
+`SUPERUSER_DATABASE_URL` to a superuser on your Postgres:
 
 ```bash
 cp backend/.env.example .env
 ```
 
-Edit `DATABASE_URL` to match your database:
+Then, from the repository root:
 
+```bash
+make db-setup    # create roles + northstar_clm, apply sql/projectschema.sql, load sql/seed_data.sql
+make db-verify   # tables, users per role, contracts per status
+make db-reset    # drop northstar_clm and rebuild it from scratch
 ```
-DATABASE_URL=postgresql://postgres:<password>@localhost:5432/contract_management
-```
+
+| Script | Runs as | Purpose |
+|---|---|---|
+| `sql/00_create_database.sql` | superuser | Roles `clm_admin` (table owner) and `clm_app` (API), database `northstar_clm` |
+| `sql/projectschema.sql` | `clm_admin` | 7 tables, enums, constraints, indexes, grants; `audit_log` is insert-only |
+| `sql/seed_data.sql` | `clm_app` | 6 users, 5 suppliers, 9 contracts (one per status, plus Active master NS-1042 with child SOW NS-1042-01), approvals, documents, notifications, audit history |
+
+All three are safe to re-run. Seeded users (mock login): `requester1@`, `requester2@`,
+`procurement@`, `legal@`, `finance@`, `auditor@northstar.test`.
+
+## 2. Backend
 
 Install dependencies and start the API:
 
