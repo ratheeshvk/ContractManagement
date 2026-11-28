@@ -40,7 +40,7 @@ def test_missing_title_returns_400_and_names_the_field():
 def test_end_before_start_returns_400():
     r = client.post("/echo", json={**VALID, "start_date": "2027-06-01", "end_date": "2027-01-01"})
     assert r.status_code == 400
-    assert "end_date" in r.json()["error"]["message"]
+    assert r.json()["error"]["fields"][0]["field"] == "end_date"
 
 
 @pytest.mark.parametrize("field,bad", [

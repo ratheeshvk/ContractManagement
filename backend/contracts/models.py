@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Literal, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 
 class ContractCreate(BaseModel):
@@ -20,11 +20,13 @@ class ContractCreate(BaseModel):
     notice_days: int = Field(default=0, ge=0, le=3650)
     auto_renew: bool = False
 
-    @model_validator(mode="after")
-    def _dates_in_order(self):
-        if self.end_date < self.start_date:
+    @field_validator("end_date")
+    @classmethod
+    def _dates_in_order(cls, end_date: date, info: ValidationInfo) -> date:
+        start_date = info.data.get("start_date")
+        if start_date is not None and end_date < start_date:
             raise ValueError("end_date must be on or after start_date")
-        return self
+        return end_date
 
 
 ContractUpdate = ContractCreate  # PUT replaces every editable field of a Draft
