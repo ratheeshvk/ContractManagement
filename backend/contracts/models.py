@@ -1,18 +1,20 @@
 """models.py: request / response structure (Pydantic). No logic, no SQL.
-API field names follow the user story (title, end_date, notice_days);
-repository.py maps them to the database columns."""
+Field names match the Solution Design and the contracts table."""
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, Field, model_validator
 
+
 class ContractCreate(BaseModel):
     contract_kind: Literal["STANDALONE", "MASTER"] = "STANDALONE"
-    supplier_id: int
+    supplier_id: UUID
     title: str = Field(min_length=1, max_length=200)
-    contract_type: str = Field(min_length=1, max_length=100)
+    contract_type: str = Field(min_length=1, max_length=50)
     value_usd: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    value_ceiling_usd: Optional[Decimal] = Field(default=None, ge=0, max_digits=14, decimal_places=2)
     start_date: date
     end_date: date
     notice_days: int = Field(default=0, ge=0, le=3650)
@@ -28,27 +30,32 @@ class ContractCreate(BaseModel):
 ContractUpdate = ContractCreate  # PUT replaces every editable field of a Draft
 
 
+class OwnerSummary(BaseModel):
+    id: UUID
+    name: str
+
+
 class ContractResponse(BaseModel):
-    contract_id: int
+    id: UUID
     contract_number: str
     contract_kind: str
     status: str
     round: int
-    supplier_id: int
+    supplier_id: UUID
     title: str
-    contract_type: Optional[str]
+    contract_type: str
     value_usd: Decimal
-    start_date: Optional[date]
+    value_ceiling_usd: Optional[Decimal]
+    start_date: date
     end_date: date
-    notice_days: Optional[int]
-    notice_deadline: Optional[date]
+    notice_days: int
     auto_renew: bool
-    owner_id: int
-    owner_name: str
+    owner: OwnerSummary
     created_at: datetime
     updated_at: datetime
 
 
 class SupplierResponse(BaseModel):
-    supplier_id: int
-    supplier_name: str
+    id: UUID
+    name: str
+    category: Optional[str]

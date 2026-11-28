@@ -105,3 +105,10 @@ Production build: `npm run build` (output in `dist/`).
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | `/health` | Health check |
+| GET | `/api/suppliers` | Active suppliers for the contract form |
+| POST | `/api/contracts` | Requester creates a STANDALONE or MASTER contract in Draft (201) |
+| PUT | `/api/contracts/{id}` | Owner edits a Draft |
+| DELETE | `/api/contracts/{id}` | Owner deletes a Draft that was never submitted (204) |
+
+Until token login (US-10) lands, send `X-User-Id: <seeded user id>`; the role is read from the
+database. Errors always use `{"error": {"code", "message", "status"}}`.

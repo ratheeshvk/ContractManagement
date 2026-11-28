@@ -43,7 +43,10 @@ def scalar(conn, sql, params=None):
 
 
 def counts(conn):
-    return {table: scalar(conn, f"SELECT count(*) FROM {table}") for table in SEED_COUNTS}
+    """Seed rows only: other tests add audit rows, which can never be removed."""
+    result = {table: scalar(conn, f"SELECT count(*) FROM {table}") for table in SEED_COUNTS}
+    result["audit_log"] = scalar(conn, "SELECT count(*) FROM audit_log WHERE detail ? 'seed_key'")
+    return result
 
 
 def contract_id(conn, number):
