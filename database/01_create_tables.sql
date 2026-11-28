@@ -122,9 +122,11 @@ CREATE TABLE IF NOT EXISTS approvals (
         CHECK (decision <> 'REJECTED' OR coalesce(btrim(comment), '') <> '')
 );
 
+-- contract_id has no foreign key: audit rows can never be changed, so the trail
+-- must survive deleting a never-submitted Draft (US-01).
 CREATE TABLE IF NOT EXISTS audit_log (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    contract_id  UUID REFERENCES contracts(id),
+    contract_id  UUID,
     actor_id     UUID          NOT NULL REFERENCES users(id),
     action       VARCHAR(50)   NOT NULL,
     from_status  contract_status,
