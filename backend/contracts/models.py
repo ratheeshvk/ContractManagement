@@ -53,6 +53,7 @@ class ContractResponse(BaseModel):
     notice_days: int
     auto_renew: bool
     owner: OwnerSummary
+    executed_at: Optional[datetime] = None
     created_at: datetime
     updated_at: datetime
 

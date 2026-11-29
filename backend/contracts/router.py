@@ -5,7 +5,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response
 
-from deps import CurrentUser, get_current_user
+from deps import CurrentUser, get_current_user, require_role
 
 from . import service
 from .models import ContractCreate, ContractResponse, ContractUpdate, SupplierResponse
@@ -33,3 +33,9 @@ def update_contract(contract_id: UUID, contract: ContractUpdate,
 def delete_contract(contract_id: UUID, user: CurrentUser = Depends(get_current_user)):
     service.delete_contract(contract_id, user)
     return Response(status_code=204)
+
+@router.post("/contracts/{contract_id}/execute", response_model=ContractResponse,
+             tags=["US-07 contract execution"])
+def execute_contract(contract_id: UUID,
+                     user: CurrentUser = Depends(require_role("PROCUREMENT", action="EXECUTE"))):
+    return service.execute_contract(contract_id, user)
