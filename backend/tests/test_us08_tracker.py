@@ -40,8 +40,8 @@ def repo(monkeypatch):
     monkeypatch.setattr(service.repository, "find_visible_contract", find)
     monkeypatch.setattr(service.repository, "approvals_for", lambda ids: calls.get("approvals", []))
     monkeypatch.setattr(service.repository, "list_contracts",
-                        lambda viewer, see_all, status, kind:
-                        calls["seen"].append((viewer, see_all, status, kind))
+                        lambda viewer, see_all, status, kind, limit, offset:
+                        calls["seen"].append((viewer, see_all, status, kind, limit, offset))
                         or calls.get("contracts", []))
     return calls
 
@@ -113,7 +113,11 @@ def test_list_passes_the_filters_and_adds_holder_and_waiting_per_row(repo):
     repo["approvals"] = [approval("PROCUREMENT", "APPROVED"),
                          approval("FINANCE", days_ago=3, assigned_to="Maria Chen")]
     rows = service.list_contracts(PROCUREMENT, status="LEGAL_FINANCE_REVIEW", kind="STANDALONE")
-    assert repo["seen"] == [(PROCUREMENT.user_id, True, "LEGAL_FINANCE_REVIEW", "STANDALONE")]
+    assert repo["seen"] == [(PROCUREMENT.user_id, True, "LEGAL_FINANCE_REVIEW", "STANDALONE", 50, 0)]
     assert rows[0]["supplier"] == "Cobalt Cloud Hosting"
     assert rows[0]["holders"] == [{"step": "FINANCE", "role": "FINANCE", "user": "Maria Chen"}]
     assert rows[0]["waiting_days"] == 3
+
+def test_list_passes_the_page_size_and_offset(repo):
+    service.list_contracts(PROCUREMENT, limit=10, offset=20)
+    assert repo["seen"] == [(PROCUREMENT.user_id, True, None, None, 10, 20)]

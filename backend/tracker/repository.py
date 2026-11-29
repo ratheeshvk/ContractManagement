@@ -26,14 +26,16 @@ _CONTRACT_SELECT = """
 
 
 def list_contracts(viewer_id: UUID, see_all: bool, status: Optional[str],
-                   kind: Optional[str]) -> list[dict]:
-    """Contracts the viewer may see, newest change first, optionally filtered."""
+                   kind: Optional[str], limit: int, offset: int) -> list[dict]:
+    """One page of the contracts the viewer may see, newest change first, optionally filtered."""
     sql = _CONTRACT_SELECT + """
         AND (%(status)s::contract_status IS NULL OR c.status = %(status)s::contract_status)
         AND (%(kind)s::contract_kind IS NULL OR c.contract_kind = %(kind)s::contract_kind)
         ORDER BY c.updated_at DESC, c.contract_number
+        LIMIT %(limit)s OFFSET %(offset)s
     """
-    params = {"see_all": see_all, "viewer": viewer_id, "status": status, "kind": kind}
+    params = {"see_all": see_all, "viewer": viewer_id, "status": status, "kind": kind,
+              "limit": limit, "offset": offset}
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(sql, params)
         return cur.fetchall()

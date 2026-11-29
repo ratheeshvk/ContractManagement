@@ -79,3 +79,15 @@ def test_unknown_status_filter_is_400(client):
     r = client.get("/api/contracts?status=PENDING", headers=PROCUREMENT)
     assert r.status_code == 400
     assert r.json()["error"]["code"] == "VALIDATION_ERROR"
+
+def test_list_is_paged_with_limit_and_offset(client):
+    everything = [r["id"] for r in client.get("/api/contracts", headers=PROCUREMENT).json()]
+    first = client.get("/api/contracts?limit=2", headers=PROCUREMENT).json()
+    second = client.get("/api/contracts?limit=2&offset=2", headers=PROCUREMENT).json()
+    assert [r["id"] for r in first + second] == everything[:4]
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=201", "offset=-1"])
+def test_page_size_outside_the_allowed_range_is_400(client, query):
+    r = client.get(f"/api/contracts?{query}", headers=PROCUREMENT)
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "VALIDATION_ERROR"

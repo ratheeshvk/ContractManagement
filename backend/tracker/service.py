@@ -49,9 +49,11 @@ def _load(contract_id: UUID, user: CurrentUser) -> dict:
     return contract
 
 
-def list_contracts(user: CurrentUser, status: Optional[str] = None,
-                   kind: Optional[str] = None) -> list[dict]:
-    contracts = repository.list_contracts(user.user_id, sees_all(user), status, kind)
+def list_contracts(user: CurrentUser, status: Optional[str] = None, kind: Optional[str] = None,
+                   limit: int = 50, offset: int = 0) -> list[dict]:
+    """One page of the list; approvals are loaded only for the contracts on that page."""
+    contracts = repository.list_contracts(user.user_id, sees_all(user), status, kind,
+                                          limit, offset)
     by_contract = defaultdict(list)
     for a in repository.approvals_for([c["id"] for c in contracts]):
         by_contract[a["contract_id"]].append(a)
