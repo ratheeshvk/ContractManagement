@@ -78,3 +78,24 @@ def delete_contract(contract_id: UUID, user: CurrentUser) -> None:
     if not repository.delete_draft_contract(contract_id, user.user_id, current["contract_number"]):
         raise _deny(user, "DELETE", ConflictError(
             "NOT_DRAFT", "Only a never-submitted Draft can be deleted"), contract_id, current["status"])
+
+
+def execute_contract(contract_id: UUID, user: CurrentUser) -> dict:
+    """US-07: Procurement marks an Approved contract Executed; it becomes Active."""
+    if user.role != "PROCUREMENT":
+        raise _deny(user, "EXECUTE", ForbiddenError(
+            "ROLE_NOT_ALLOWED", "Only Procurement can mark a contract Executed"), contract_id)
+    current = repository.find_contract(contract_id)
+    if current is None:
+        raise NotFoundError("CONTRACT_NOT_FOUND", "Contract not found")
+    if current["status"] != "APPROVED":
+        raise _deny(user, "EXECUTE", ConflictError(
+            "NOT_APPROVED", "Only an Approved contract can be marked Executed"),
+            contract_id, current["status"])
+
+    executed = repository.mark_contract_executed(contract_id, user.user_id)
+    if executed is None:  # changed by someone between our read and our write
+        raise _deny(user, "EXECUTE", ConflictError(
+            "NOT_APPROVED", "Only an Approved contract can be marked Executed"),
+            contract_id, current["status"])
+    return executed
