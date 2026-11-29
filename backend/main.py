@@ -12,6 +12,7 @@ from documents.router import router as documents_router
 from errors import install_error_handlers
 from models import HealthStatus
 from tracker.router import router as tracker_router
+from workflow.router import router as workflow_router
 
 app = FastAPI(title="Contract Management")
 install_error_handlers(app)
@@ -36,5 +37,11 @@ app.include_router(api)
 app.include_router(auth_router)
 
 # Every feature router goes here so no /api route can be reached without a valid token.
-for protected in (contracts_router, tracker_router, audit_router, documents_router):
+for protected in (
+    contracts_router,
+    tracker_router,
+    audit_router,
+    documents_router,
+    workflow_router,
+):
     app.include_router(protected, dependencies=[Depends(get_current_user)])
