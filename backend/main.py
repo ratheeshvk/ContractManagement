@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import service
 from auth.router import router as auth_router
 from contracts.router import router as contracts_router
+from tracker.router import router as tracker_router
 from deps import get_current_user
 from errors import install_error_handlers
 from models import HealthStatus
@@ -33,5 +34,5 @@ app.include_router(api)
 app.include_router(auth_router)
 
 # Every feature router goes here so no /api route can be reached without a valid token.
-for protected in (contracts_router,):
+for protected in (contracts_router, tracker_router):
     app.include_router(protected, dependencies=[Depends(get_current_user)])
