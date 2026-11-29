@@ -61,3 +61,14 @@ class SupplierResponse(BaseModel):
     id: UUID
     name: str
     category: Optional[str]
+
+class PendingApprovalResponse(BaseModel):
+    id: UUID
+    contract_id: UUID
+    contract_number: str
+    title: str
+    supplier_name: str
+    round: int
+    step: str
+    decision: str
+    created_at: datetime
