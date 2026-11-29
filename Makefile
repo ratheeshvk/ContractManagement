@@ -10,7 +10,8 @@ db-create:
 
 db-migrate:
 	$(PSQL) "$(ADMIN_DATABASE_URL)" -f database/01_create_tables.sql \
-		-f database/02_create_indexes.sql -f database/03_grants.sql
+		-f database/02_create_indexes.sql -f database/03_grants.sql \
+		-f database/05_audit_log_created_index.sql
 
 db-seed:
 	$(PSQL) "$(DATABASE_URL)" -f database/04_sample_data.sql
