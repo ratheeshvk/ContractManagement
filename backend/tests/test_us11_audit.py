@@ -37,8 +37,9 @@ def repo(monkeypatch):
     monkeypatch.setattr(service.repository, "find_contract_owner", lambda cid: calls["contract"])
     monkeypatch.setattr(service.repository, "entries_for_contract", lambda cid: calls["entries"])
     monkeypatch.setattr(service.repository, "search_entries",
-                        lambda since, before, result, cid:
-                        calls["searched"].append((since, before, result, cid)) or calls["entries"])
+                        lambda since, before, result, cid, limit, offset:
+                        calls["searched"].append((since, before, result, cid, limit, offset))
+                        or calls["entries"])
     return calls
 
 
@@ -48,10 +49,16 @@ def test_owner_and_auditor_read_the_contract_trail(repo, user):
     assert repo["denied"] == []
 
 
-@pytest.mark.parametrize("user", [OTHER_REQUESTER, LEGAL])
-def test_anyone_else_is_refused_with_403_and_audited(repo, user):
+def test_another_requester_gets_404_so_the_contract_stays_hidden_and_is_audited(repo):
+    with pytest.raises(NotFoundError) as err:
+        service.contract_trail(CONTRACT_ID, OTHER_REQUESTER)
+    assert err.value.code == "CONTRACT_NOT_FOUND"
+    assert repo["denied"] == [(CONTRACT_ID, "VIEW_AUDIT", "CONTRACT_NOT_FOUND")]
+
+
+def test_a_reviewer_is_refused_with_403_and_audited(repo):
     with pytest.raises(ForbiddenError) as err:
-        service.contract_trail(CONTRACT_ID, user)
+        service.contract_trail(CONTRACT_ID, LEGAL)
     assert err.value.code == "NOT_OWNER_OR_AUDITOR"
     assert repo["denied"] == [(CONTRACT_ID, "VIEW_AUDIT", "NOT_OWNER_OR_AUDITOR")]
 
@@ -65,12 +72,13 @@ def test_trail_of_a_missing_contract_is_404(repo):
 def test_search_turns_the_day_range_into_an_inclusive_utc_window(repo):
     service.search(date(2026, 11, 1), date(2026, 11, 3), "DENIED", CONTRACT_ID)
     assert repo["searched"] == [(datetime(2026, 11, 1, tzinfo=timezone.utc),
-                                 datetime(2026, 11, 4, tzinfo=timezone.utc), "DENIED", CONTRACT_ID)]
+                                 datetime(2026, 11, 4, tzinfo=timezone.utc), "DENIED", CONTRACT_ID,
+                                 50, 0)]
 
 
-def test_search_without_filters_passes_none(repo):
+def test_search_without_filters_passes_none_and_the_first_page(repo):
     service.search()
-    assert repo["searched"] == [(None, None, None, None)]
+    assert repo["searched"] == [(None, None, None, None, 50, 0)]
 
 
 def test_search_with_from_after_to_is_400(repo):
@@ -111,7 +119,22 @@ def test_search_endpoint_reads_the_from_and_to_query_names(client, monkeypatch, 
                    headers=as_user(monkeypatch, AUDITOR))
     assert r.status_code == 200, r.text
     assert repo["searched"] == [(datetime(2026, 11, 1, tzinfo=timezone.utc),
-                                 datetime(2026, 11, 2, tzinfo=timezone.utc), "DENIED", CONTRACT_ID)]
+                                 datetime(2026, 11, 2, tzinfo=timezone.utc), "DENIED", CONTRACT_ID,
+                                 50, 0)]
+
+
+def test_search_endpoint_passes_the_page(client, monkeypatch, repo):
+    r = client.get("/api/audit?limit=10&offset=20", headers=as_user(monkeypatch, AUDITOR))
+    assert r.status_code == 200, r.text
+    assert repo["searched"] == [(None, None, None, None, 10, 20)]
+
+
+@pytest.mark.parametrize("query", ["limit=0", "limit=201", "offset=-1"])
+def test_search_endpoint_rejects_a_bad_page_with_400(client, monkeypatch, repo, query):
+    r = client.get(f"/api/audit?{query}", headers=as_user(monkeypatch, AUDITOR))
+    assert r.status_code == 400
+    assert r.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert repo["searched"] == []
 
 
 def test_search_endpoint_rejects_an_unknown_result_with_400(client, monkeypatch, repo):

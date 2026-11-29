@@ -36,16 +36,19 @@ def entries_for_contract(contract_id: UUID) -> list[dict]:
 
 
 def search_entries(since: Optional[datetime], before: Optional[datetime],
-                   result: Optional[str], contract_id: Optional[UUID]) -> list[dict]:
-    """Audit rows matching every given filter, newest first. `before` is exclusive."""
+                   result: Optional[str], contract_id: Optional[UUID],
+                   limit: int, offset: int) -> list[dict]:
+    """One page of audit rows matching every given filter, newest first. `before` is exclusive."""
     sql = _AUDIT_SELECT + """
         WHERE (%(since)s::timestamptz IS NULL OR a.created_at >= %(since)s)
           AND (%(before)s::timestamptz IS NULL OR a.created_at < %(before)s)
           AND (%(result)s::audit_result IS NULL OR a.result = %(result)s::audit_result)
           AND (%(contract_id)s::uuid IS NULL OR a.contract_id = %(contract_id)s)
         ORDER BY a.created_at DESC, a.id DESC
+        LIMIT %(limit)s OFFSET %(offset)s
     """
-    params = {"since": since, "before": before, "result": result, "contract_id": contract_id}
+    params = {"since": since, "before": before, "result": result, "contract_id": contract_id,
+              "limit": limit, "offset": offset}
     with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute(sql, params)
         return cur.fetchall()

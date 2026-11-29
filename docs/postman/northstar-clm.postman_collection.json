@@ -1150,7 +1150,7 @@
 				},
 				{
 					"id": "8849f9a4-391a-4028-b6c3-2b01bbf78966",
-					"name": "Contract trail (NS-1001) as another Requester -> 403",
+					"name": "Contract trail (NS-1001) as another Requester -> 404",
 					"request": {
 						"url": {
 							"raw": "{{baseUrl}}/api/contracts/{{draftContractId}}/audit",
@@ -1180,9 +1180,9 @@
 								"id": "ac36d839-01c6-4323-9369-7f6029bc7050",
 								"type": "text/javascript",
 								"exec": [
-									"pm.test('403 NOT_OWNER_OR_AUDITOR', () => {",
-									"  pm.response.to.have.status(403);",
-									"  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER_OR_AUDITOR');",
+									"pm.test('404 CONTRACT_NOT_FOUND, existence is hidden', () => {",
+									"  pm.response.to.have.status(404);",
+									"  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
 									"});"
 								]
 							}

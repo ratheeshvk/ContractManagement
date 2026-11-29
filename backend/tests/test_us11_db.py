@@ -51,10 +51,18 @@ def test_owner_reads_their_own_trail(client):
     assert ("EXECUTE", "DENIED") in {(row["action"], row["result"]) for row in r.json()}
 
 
-def test_other_requester_cannot_read_the_trail(client):
+def test_other_requester_cannot_see_the_trail_exists(client):
     r = client.get(f"/api/contracts/{NS_1001}/audit", headers=REQUESTER2)
-    assert r.status_code == 403
-    assert r.json()["error"]["code"] == "NOT_OWNER_OR_AUDITOR"
+    assert r.status_code == 404
+    assert r.json()["error"]["code"] == "CONTRACT_NOT_FOUND"
+
+
+def test_search_pages_do_not_overlap(client):
+    first = client.get("/api/audit?limit=2", headers=AUDITOR).json()
+    second = client.get("/api/audit?limit=2&offset=2", headers=AUDITOR).json()
+    both = client.get("/api/audit?limit=4", headers=AUDITOR).json()
+    assert len(first) == 2
+    assert [row["id"] for row in first + second] == [row["id"] for row in both]
 
 
 def test_search_by_result_returns_only_denied_rows_newest_first(client):

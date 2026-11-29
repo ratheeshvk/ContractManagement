@@ -25,5 +25,7 @@ def search_audit(date_from: Optional[date] = Query(None, alias="from"),
                  date_to: Optional[date] = Query(None, alias="to"),
                  result: Optional[Result] = None,
                  contract_id: Optional[UUID] = None,
+                 limit: int = Query(50, ge=1, le=200), offset: int = Query(0, ge=0),
                  _: CurrentUser = Depends(require_role("AUDITOR", action=service.VIEW_ACTION))):
-    return service.search(date_from, date_to, result, contract_id)
+    """One page of entries, newest first: `limit` (1-200, default 50) rows, skipping `offset`."""
+    return service.search(date_from, date_to, result, contract_id, limit, offset)
