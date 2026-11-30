@@ -8,25 +8,25 @@ Each ticket owns one area of the app end to end, so people work on separate scre
 
 | ID | Ticket | Owner | Parts | Points | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| US-20 | App foundation: shell, API client, login and navigation | Ratheesh | A shell + API client, B login + navigation | 6 | Theme branch |
-| US-21 | Shared components and contracts list | Saravan | A shared components, B contracts list | 10 | Theme branch; US-20 for B |
-| US-22 | Contract detail and reviewer actions | Sravan | A header, tracker, details; B permissions + approve, reject, execute | 13 | US-20 A, US-21 A |
-| US-23 | Requester flow: create, documents, submit | Mydhili | A documents tab, B create and edit form, C delete and submit | 13 | US-22 A for A; US-22 B for C |
-| US-24 | Work queues and audit | Rajesh | A My approvals, B audit trail tab, C audit log | 8 | US-20 B; US-22 A for B |
+| US-20 | App foundation: shell, API client, login and navigation | Ratheesh (@ratheeshvk) | A shell + API client, B login + navigation | 6 | Theme branch |
+| US-21 | Shared components and contracts list | Saravana (@Saravanakumar16) | A shared components, B contracts list | 10 | Theme branch; US-20 for B |
+| US-22 | Contract detail and reviewer actions | Saran (@sarankm2610-png) | A header, tracker, details; B permissions + approve, reject, execute | 13 | US-20 A, US-21 A |
+| US-23 | Requester flow: create, documents, submit | Mydhili (@Mydhili-GP) | A documents tab, B create and edit form, C delete and submit | 13 | US-22 A for A; US-22 B for C |
+| US-24 | Work queues and audit | Rajesh (@vagrajesh) | A My approvals, B audit trail tab, C audit log | 8 | US-20 B; US-22 A for B |
 
-Load: Ratheesh 6 points (smallest, because the foundation must land first and you also review and integrate), Rajesh 8, Saravan 10, Sravan 13, Mydhili 13.
+Load: Ratheesh 6 points (smallest, because the foundation must land first and Ratheesh also reviews and integrates), Rajesh 8, Saravana 10, Saran 13, Mydhili 13.
 
 ### Order of work
 
 ```mermaid
 flowchart LR
     T[Theme branch merged] --> A20[US-20 A<br/>Shell + API client<br/>Ratheesh]
-    T --> A21[US-21 A<br/>Shared components<br/>Saravan]
+    T --> A21[US-21 A<br/>Shared components<br/>Saravana]
     A20 --> B20[US-20 B<br/>Login + nav<br/>Ratheesh]
-    A20 --> A22[US-22 A<br/>Detail + tracker<br/>Sravan]
+    A20 --> A22[US-22 A<br/>Detail + tracker<br/>Saran]
     A21 --> A22
-    B20 --> B21[US-21 B<br/>Contracts list<br/>Saravan]
-    A22 --> B22[US-22 B<br/>Action bar<br/>Sravan]
+    B20 --> B21[US-21 B<br/>Contracts list<br/>Saravana]
+    A22 --> B22[US-22 B<br/>Action bar<br/>Saran]
     A22 --> A23[US-23 A<br/>Documents tab<br/>Mydhili]
     A23 --> B23[US-23 B<br/>Contract form<br/>Mydhili]
     B22 --> C23[US-23 C<br/>Delete + submit<br/>Mydhili]
@@ -36,7 +36,7 @@ flowchart LR
 ```
 
 - **Day 1:** Ratheesh publishes the typed `api.ts` function signatures and response types (US-20 A), so everyone can build against them while the implementation lands.
-- **Week 1:** US-20 A and B, US-21 A. Sravan starts US-22 A; Mydhili starts the form in US-23 B (it only needs the shell and shared components); Rajesh starts US-24 C (audit log is a standalone page).
+- **Week 1:** US-20 A and B, US-21 A. Saran starts US-22 A; Mydhili starts the form in US-23 B (it only needs the shell and shared components); Rajesh starts US-24 C (audit log is a standalone page).
 - **Week 2:** US-21 B, US-22 B, US-23 A, US-24 A and B.
 - **Week 3:** US-23 C, then end-to-end checks with every seeded user; Ratheesh runs the final integration pass.
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ## US-20 App foundation: shell, API client, login and navigation
 
-**Owner:** Ratheesh · **Points:** 6 · **Depends on:** theme branch
+**Owner:** Ratheesh (@ratheeshvk) · **Points:** 6 · **Depends on:** theme branch
 
 **As** the team, **we want** one app shell, router, API client and sign-in flow, **so that** every screen is built the same way, handles authentication and errors consistently, and each role sees only the navigation it can use.
 
@@ -142,7 +142,7 @@ flowchart LR
 
 ## US-21 Shared components and contracts list
 
-**Owner:** Saravan · **Points:** 10 · **Depends on:** theme branch; US-20 B for Part B
+**Owner:** Saravana (@Saravanakumar16) · **Points:** 10 · **Depends on:** theme branch; US-20 B for Part B
 
 **As** the team, **we want** a small set of themed, accessible components; **as** any signed-in user, **I want** a list of the contracts I may see with status, holder and waiting time, **so that** screens look and behave the same and I know where each contract is without asking anyone.
 
@@ -211,7 +211,7 @@ flowchart LR
 
 ## US-22 Contract detail and reviewer actions
 
-**Owner:** Sravan · **Points:** 13 · **Depends on:** US-20 A, US-21 A
+**Owner:** Saran (@sarankm2610-png) · **Points:** 13 · **Depends on:** US-20 A, US-21 A
 
 **As** any user who can see a contract, **I want** one page with its status, who has it now, how long it has waited and every approval step; **as** a reviewer, **I want** Approve, Reject and Mark Executed to appear only when it's my turn, **so that** nobody chases approvals by email and only the authorized person can change the status.
 
@@ -312,7 +312,7 @@ flowchart LR
 
 ## US-23 Requester flow: create, documents, submit
 
-**Owner:** Mydhili · **Points:** 13 · **Depends on:** US-22 A for Part A, US-22 B for Part C
+**Owner:** Mydhili (@Mydhili-GP) · **Points:** 13 · **Depends on:** US-22 A for Part A, US-22 B for Part C
 
 **As a** Requester, **I want** to create and edit a Draft, upload its documents and submit it; **as** a reviewer, **I want** to download the current document and earlier versions, **so that** the approval process starts without email and everyone reviews the right file.
 
@@ -398,7 +398,7 @@ flowchart LR
 
 ## US-24 Work queues and audit
 
-**Owner:** Rajesh · **Points:** 8 · **Depends on:** US-20 B; US-22 A for Part B
+**Owner:** Rajesh (@vagrajesh) · **Points:** 8 · **Depends on:** US-20 B; US-22 A for Part B
 
 **As** Procurement, Legal or Finance, **I want** one list of contracts waiting on me; **as an** Auditor, **I want** to search every recorded action and see each contract's trail; **as** a contract owner, **I want** to see my contract's trail, **so that** nothing stalls in a queue and decisions can be proven.
 
