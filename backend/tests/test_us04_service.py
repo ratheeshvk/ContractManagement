@@ -16,8 +16,11 @@ PROCUREMENT = CurrentUser(
 LEGAL = CurrentUser(
     user_id=uuid4(), role="LEGAL", full_name="Legal User"
 )
-CONTRACT_ID = uuid4()
+REQUESTER = CurrentUser(
+    user_id=uuid4(), role="REQUESTER", full_name="Requester User"
+)
 
+CONTRACT_ID = uuid4()
 PENDING = [{"approval_id": uuid4(), "contract_id": CONTRACT_ID}]
 
 
@@ -62,7 +65,7 @@ def test_procurement_can_view_pending_approvals(repo):
 
 def test_non_procurement_cannot_view_pending_approvals(repo):
     with pytest.raises(ForbiddenError):
-        service.list_pending_approvals(LEGAL)
+        service.list_pending_approvals(REQUESTER)
 
     assert repo["denied"][0][0:2] == (
         "VIEW_PENDING_APPROVALS", "ROLE_NOT_ALLOWED"
@@ -80,7 +83,7 @@ def test_procurement_can_approve_contract(repo):
 
 def test_non_procurement_cannot_approve(repo):
     with pytest.raises(ForbiddenError):
-        service.approve_contract(CONTRACT_ID, LEGAL)
+        service.approve_contract(CONTRACT_ID, REQUESTER)
 
     assert repo["denied"][0][0:2] == ("APPROVE", "ROLE_NOT_ALLOWED")
     assert repo["decisions"] == []
@@ -124,7 +127,9 @@ def test_reject_without_comment_is_bad_request(repo):
 
 def test_non_procurement_cannot_reject(repo):
     with pytest.raises(ForbiddenError):
-        service.reject_contract(CONTRACT_ID, "Not acceptable", LEGAL)
+        service.reject_contract(
+            CONTRACT_ID, "Not acceptable", REQUESTER
+        )
 
     assert repo["denied"][0][0:2] == ("REJECT", "ROLE_NOT_ALLOWED")
     assert repo["decisions"] == []

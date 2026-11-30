@@ -1,5 +1,5 @@
 
-"""service.py: business rules for US-01 and US-04.
+"""service.py: business rules for US-01, US-04, US-05 and US-07.
 No SQL, no HTTP. Every refused change is written to the audit trail.
 """
 
@@ -184,7 +184,6 @@ def delete_contract(contract_id: UUID, user: CurrentUser) -> None:
     current = _load_owned_draft(contract_id, user, "DELETE")
 
     if current["round"] != 0:
-
         raise _deny(
             user,
             "DELETE",
@@ -214,57 +213,99 @@ def delete_contract(contract_id: UUID, user: CurrentUser) -> None:
 
 
 # ---------------------------------------------------------
-# US-04: Procurement approval workflow
+# US-04 and US-05: Procurement, Legal and Finance approvals
 # ---------------------------------------------------------
 
 def list_pending_approvals(user: CurrentUser) -> list[dict]:
-    """Return pending Procurement approvals for the logged-in user."""
+    """Return pending approvals for the logged-in user's review role."""
 
-    if user.role != "PROCUREMENT":
-        raise _deny(
-            user,
-            "VIEW_PENDING_APPROVALS",
-            ForbiddenError(
-                "ROLE_NOT_ALLOWED",
-                "Only Procurement users can view Procurement pending approvals",
-            ),
+    if user.role == "PROCUREMENT":
+        return repository.list_pending_approvals(user.user_id)
+
+    if user.role in ("LEGAL", "FINANCE"):
+        return repository.list_pending_review_approvals(
+            user.user_id,
+            user.role,
         )
 
-    return repository.list_pending_approvals(user.user_id)
+    raise _deny(
+        user,
+        "VIEW_PENDING_APPROVALS",
+        ForbiddenError(
+            "ROLE_NOT_ALLOWED",
+            "Only Procurement, Legal, and Finance users can view pending approvals",
+        ),
+    )
 
 
-def approve_contract(contract_id: UUID, user: CurrentUser) -> dict:
-    """Approve a contract at the Procurement review stage."""
+def _check_review_result(
+    result: Optional[dict],
+    user: CurrentUser,
+    action: str,
+    contract_id: UUID,
+) -> dict:
+    """Translate repository results into audited authorization/conflict errors."""
 
-    if user.role != "PROCUREMENT":
+    if result == {"error": "WRONG_APPROVAL_STEP"}:
         raise _deny(
             user,
-            "APPROVE",
+            action,
             ForbiddenError(
-                "ROLE_NOT_ALLOWED",
-                "Only Procurement can approve at this stage",
+                "WRONG_APPROVAL_STEP",
+                "You cannot act on another review role's approval step",
             ),
             contract_id,
         )
 
-    result = repository.decide_procurement_approval(
-        contract_id,
-        user.user_id,
-        "APPROVED",
-    )
-
     if result is None:
         raise _deny(
             user,
-            "APPROVE",
+            action,
             ConflictError(
                 "INVALID_APPROVAL",
-                "No pending Procurement approval exists for this contract",
+                "No pending approval exists for your review step on this contract",
             ),
             contract_id,
         )
 
     return result
+
+
+def approve_contract(contract_id: UUID, user: CurrentUser) -> dict:
+    """Approve a contract at the user's assigned review stage."""
+
+    if user.role == "PROCUREMENT":
+        result = repository.decide_procurement_approval(
+            contract_id,
+            user.user_id,
+            "APPROVED",
+        )
+
+    elif user.role in ("LEGAL", "FINANCE"):
+        result = repository.decide_review_approval(
+            contract_id,
+            user.user_id,
+            user.role,
+            "APPROVED",
+        )
+
+    else:
+        raise _deny(
+            user,
+            "APPROVE",
+            ForbiddenError(
+                "ROLE_NOT_ALLOWED",
+                "Only Procurement, Legal, and Finance users can approve contracts",
+            ),
+            contract_id,
+        )
+
+    return _check_review_result(
+        result,
+        user,
+        "APPROVE",
+        contract_id,
+    )
 
 
 def reject_contract(
@@ -274,13 +315,13 @@ def reject_contract(
 ) -> dict:
     """Reject a contract with a mandatory comment."""
 
-    if user.role != "PROCUREMENT":
+    if user.role not in ("PROCUREMENT", "LEGAL", "FINANCE"):
         raise _deny(
             user,
             "REJECT",
             ForbiddenError(
                 "ROLE_NOT_ALLOWED",
-                "Only Procurement can reject at this stage",
+                "Only Procurement, Legal, and Finance users can reject contracts",
             ),
             contract_id,
         )
@@ -296,44 +337,83 @@ def reject_contract(
             contract_id,
         )
 
-    result = repository.decide_procurement_approval(
+    if user.role == "PROCUREMENT":
+        result = repository.decide_procurement_approval(
+            contract_id,
+            user.user_id,
+            "REJECTED",
+            comment.strip(),
+        )
+    else:
+        result = repository.decide_review_approval(
+            contract_id,
+            user.user_id,
+            user.role,
+            "REJECTED",
+            comment.strip(),
+        )
+
+    return _check_review_result(
+        result,
+        user,
+        "REJECT",
         contract_id,
-        user.user_id,
-        "REJECTED",
-        comment.strip(),
     )
 
-    if result is None:
+
+# ---------------------------------------------------------
+# US-07: Contract execution
+# ---------------------------------------------------------
+
+def execute_contract(contract_id: UUID, user: CurrentUser) -> dict:
+    """Procurement marks an Approved contract Executed; it becomes Active."""
+
+    if user.role != "PROCUREMENT":
         raise _deny(
             user,
-            "REJECT",
-            ConflictError(
-                "INVALID_APPROVAL",
-                "No pending Procurement approval exists for this contract",
+            "EXECUTE",
+            ForbiddenError(
+                "ROLE_NOT_ALLOWED",
+                "Only Procurement can mark a contract Executed",
             ),
             contract_id,
         )
 
-    return result
-
-
-
-def execute_contract(contract_id: UUID, user: CurrentUser) -> dict:
-    """US-07: Procurement marks an Approved contract Executed; it becomes Active."""
-    if user.role != "PROCUREMENT":
-        raise _deny(user, "EXECUTE", ForbiddenError(
-            "ROLE_NOT_ALLOWED", "Only Procurement can mark a contract Executed"), contract_id)
     current = repository.find_contract(contract_id)
-    if current is None:
-        raise NotFoundError("CONTRACT_NOT_FOUND", "Contract not found")
-    if current["status"] != "APPROVED":
-        raise _deny(user, "EXECUTE", ConflictError(
-            "NOT_APPROVED", "Only an Approved contract can be marked Executed"),
-            contract_id, current["status"])
 
-    executed = repository.mark_contract_executed(contract_id, user.user_id)
-    if executed is None:  # changed by someone between our read and our write
-        raise _deny(user, "EXECUTE", ConflictError(
-            "NOT_APPROVED", "Only an Approved contract can be marked Executed"),
-            contract_id, current["status"])
+    if current is None:
+        raise NotFoundError(
+            "CONTRACT_NOT_FOUND",
+            "Contract not found",
+        )
+
+    if current["status"] != "APPROVED":
+        raise _deny(
+            user,
+            "EXECUTE",
+            ConflictError(
+                "NOT_APPROVED",
+                "Only an Approved contract can be marked Executed",
+            ),
+            contract_id,
+            current["status"],
+        )
+
+    executed = repository.mark_contract_executed(
+        contract_id,
+        user.user_id,
+    )
+
+    if executed is None:
+        raise _deny(
+            user,
+            "EXECUTE",
+            ConflictError(
+                "NOT_APPROVED",
+                "Only an Approved contract can be marked Executed",
+            ),
+            contract_id,
+            current["status"],
+        )
+
     return executed
