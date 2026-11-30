@@ -4,6 +4,25 @@ Five UI tickets, one per team member. They build on the APIs that already exist 
 
 Each ticket owns one area of the app end to end, so people work on separate screens and folders. Each ticket is split into parts (A, B, C); deliver **one pull request per part** to keep reviews small.
 
+## See the screens (interactive wireframes)
+
+Every screen in these tickets has a clickable wireframe built with the real theme and mock data. Use it as the visual reference while you build.
+
+```bash
+git fetch origin
+git checkout feature/ui-color-theme   # until it is merged to main
+cd frontend
+npm install
+npm run dev
+# open http://localhost:5173/wireframes
+```
+
+- **View as** switches the signed-in user (Requester, Procurement, Legal, Finance, Auditor).
+- **Screen** switches the page; **Contract** picks the sample contract on the detail page.
+- The right-hand panel shows the APIs each screen calls, the ticket that owns it, and a **Why this view** table explaining every shown, hidden or disabled action.
+- Use the sun/moon button to check light and dark mode.
+- Source: `frontend/src/wireframes/` (`data.ts` sample data, `rules.ts` role rules, `screens.tsx` screens). It is reference only: don't import from it in real screens. It is removed once US-20 to US-24 ship.
+
 ## Team and assignments
 
 | ID | Ticket | Owner | Parts | Points | Depends on |
@@ -65,6 +84,11 @@ flowchart LR
 **Owner:** Ratheesh (@ratheeshvk) · **Points:** 6 · **Depends on:** theme branch
 
 **As** the team, **we want** one app shell, router, API client and sign-in flow, **so that** every screen is built the same way, handles authentication and errors consistently, and each role sees only the navigation it can use.
+
+> **See your screens:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173/wireframes.
+> - Screen **Login**: the user picker and where each role lands after sign-in.
+> - Switch **View as** between all six users and watch the sidebar change (My approvals only for reviewers, Audit log only for the Auditor, New contract only for Requesters).
+> - Also replace the temporary path switch in `frontend/src/main.tsx` with a real `/wireframes` route.
 
 ### Part A: shell, routing and API client
 
@@ -146,6 +170,11 @@ flowchart LR
 
 **As** the team, **we want** a small set of themed, accessible components; **as** any signed-in user, **I want** a list of the contracts I may see with status, holder and waiting time, **so that** screens look and behave the same and I know where each contract is without asking anyone.
 
+> **See your screens:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173/wireframes.
+> - Screen **Contracts**: compare **View as** Arun (Requester, own contracts only, no "My contracts" toggle) with Dana (Procurement, all contracts, "Needs you" on NS-1002, NS-1004, NS-1007).
+> - Try the status, kind and search filters, the empty state (search for "zzz") and the amber/red waiting days.
+> - Shared components to extract: pills, table, pager, empty state, waiting days, banners, the reject dialog (on Contract detail as Ravi · Legal, NS-1003).
+
 ### Part A: shared UI components
 
 **UX design.** Built on the existing classes in `index.css` (`.btn-*`, `.pill-*`, `.card`, `.table`, `.input`, `.skeleton`). UX design sections 5, 6.4 and 8.
@@ -214,6 +243,12 @@ flowchart LR
 **Owner:** Saran (@sarankm2610-png) · **Points:** 13 · **Depends on:** US-20 A, US-21 A
 
 **As** any user who can see a contract, **I want** one page with its status, who has it now, how long it has waited and every approval step; **as** a reviewer, **I want** Approve, Reject and Mark Executed to appear only when it's my turn, **so that** nobody chases approvals by email and only the authorized person can change the status.
+
+> **See your screens:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173/wireframes.
+> - Screen **Contract detail**, contract **NS-1003**: as Ravi (Legal) you get Approve / Reject; as Maria (Finance) you get only a status line; as Sam (Auditor) it is read-only.
+> - **NS-1004** as Dana (Procurement): Mark Executed. **NS-1006**: rejected banner. **NS-1008**: round 2 with "Earlier rounds".
+> - **NS-1002** as Neha: "Contract not found" (404).
+> - The **Why this view** panel lists every rule; `frontend/src/wireframes/rules.ts` is a starting point for `permissions.ts`.
 
 ### Part A: header, tracker and details
 
@@ -316,6 +351,11 @@ flowchart LR
 
 **As a** Requester, **I want** to create and edit a Draft, upload its documents and submit it; **as** a reviewer, **I want** to download the current document and earlier versions, **so that** the approval process starts without email and everyone reviews the right file.
 
+> **See your screens:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173/wireframes.
+> - **View as** Arun (Requester), screen **New contract**: the form, the inline end-date error and the disabled Save until it's valid.
+> - Screen **Contract detail**, **NS-1001** (Draft, no document): Submit is disabled with its reason; Edit, Upload and Delete draft are shown.
+> - **Documents** tab on **NS-1003**: as Ravi (Legal) the Legal-only v1 is listed; as Maria (Finance) it is hidden.
+
 ### Part A: documents tab
 
 **UX design.** UX design section 6.3 (Documents tab).
@@ -401,6 +441,11 @@ flowchart LR
 **Owner:** Rajesh (@vagrajesh) · **Points:** 8 · **Depends on:** US-20 B; US-22 A for Part B
 
 **As** Procurement, Legal or Finance, **I want** one list of contracts waiting on me; **as an** Auditor, **I want** to search every recorded action and see each contract's trail; **as** a contract owner, **I want** to see my contract's trail, **so that** nothing stalls in a queue and decisions can be proven.
+
+> **See your screens:** `cd frontend && npm install && npm run dev`, then open http://localhost:5173/wireframes.
+> - Screen **My approvals** as Dana (Procurement): the queue plus "Ready to execute"; as Ravi or Maria: their own step only.
+> - Screen **Audit log** as Sam (Auditor): filters, tinted DENIED rows, and contract numbers that open the detail page.
+> - **Audit trail** tab on Contract detail: visible to the owner (Arun on NS-1002) and Sam; hidden for reviewers.
 
 ### Part A: My approvals
 
