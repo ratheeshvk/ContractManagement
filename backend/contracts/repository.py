@@ -480,6 +480,257 @@ def decide_procurement_approval(
             "status": new_status,
         }
 
+def list_pending_review_approvals(user_id: UUID, role: str) -> list[dict]:
+    """US-05: Return pending Legal or Finance approvals for the logged-in user."""
+    if role not in ("LEGAL", "FINANCE"):
+        raise ValueError("Role must be LEGAL or FINANCE")
+
+    query = """
+        SELECT
+            a.id AS approval_id,
+            a.contract_id,
+            c.contract_number,
+            c.title,
+            s.name AS supplier_name,
+            a.round,
+            a.step,
+            a.decision,
+            a.created_at
+        FROM approvals a
+        JOIN contracts c ON c.id = a.contract_id
+        JOIN suppliers s ON s.id = c.supplier_id
+        WHERE a.decision = 'PENDING'
+          AND a.step = %s::approval_step
+          AND a.approver_role = %s::user_role
+          AND c.status = 'LEGAL_FINANCE_REVIEW'
+          AND (a.assigned_to = %s OR a.assigned_to IS NULL)
+        ORDER BY a.created_at ASC
+    """
+
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(query, (role, role, user_id))
+        return cur.fetchall()
+
+def decide_review_approval(
+    contract_id: UUID,
+    user_id: UUID,
+    role: str,
+    decision: str,
+    comment: Optional[str] = None,
+) -> Optional[dict]:
+    """US-05: Record a Legal or Finance approval/rejection."""
+
+    if role not in ("LEGAL", "FINANCE"):
+        raise ValueError("Role must be LEGAL or FINANCE")
+
+    if decision not in ("APPROVED", "REJECTED"):
+        raise ValueError("Invalid approval decision")
+
+    if decision == "REJECTED" and not (comment or "").strip():
+        raise ValueError("A rejection comment is required")
+
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+
+        # Lock the contract so simultaneous Legal/Finance decisions
+        # are processed one at a time.
+        cur.execute(
+            """
+            SELECT id, status, round, owner_id, contract_number
+            FROM contracts
+            WHERE id = %s
+            FOR UPDATE
+            """,
+            (contract_id,),
+        )
+        contract = cur.fetchone()
+
+        if contract is None or contract["status"] != "LEGAL_FINANCE_REVIEW":
+            return None
+
+        # Lock this user's pending approval for their own review step.
+        cur.execute(
+            """
+            SELECT id
+            FROM approvals
+            WHERE contract_id = %s
+              AND round = %s
+              AND step = %s::approval_step
+              AND approver_role = %s::user_role
+              AND decision = 'PENDING'
+              AND (assigned_to = %s OR assigned_to IS NULL)
+            FOR UPDATE
+            """,
+            (contract_id, contract["round"], role, role, user_id),
+        )
+        approval = cur.fetchone()
+
+        if approval is None:
+            # Check whether this reviewer already has an approval record.
+            # If not, but the other review role has a pending step,
+            # this is a cross-role access attempt.
+            cur.execute(
+                """
+                SELECT
+                    EXISTS (
+                        SELECT 1
+                        FROM approvals
+                        WHERE contract_id = %s
+                          AND round = %s
+                          AND step = %s::approval_step
+                          AND approver_role = %s::user_role
+                    ) AS own_step_exists,
+                    EXISTS (
+                        SELECT 1
+                        FROM approvals
+                        WHERE contract_id = %s
+                          AND round = %s
+                          AND step IN ('LEGAL', 'FINANCE')
+                          AND approver_role <> %s::user_role
+                          AND decision = 'PENDING'
+                    ) AS other_step_pending
+                """,
+                (
+                    contract_id,
+                    contract["round"],
+                    role,
+                    role,
+                    contract_id,
+                    contract["round"],
+                    role,
+                ),
+            )
+            access_check = cur.fetchone()
+
+            if (
+                not access_check["own_step_exists"]
+                and access_check["other_step_pending"]
+            ):
+                return {"error": "WRONG_APPROVAL_STEP"}
+
+            return None
+
+        # Save this reviewer's decision.
+        cur.execute(
+            """
+            UPDATE approvals
+            SET decision = %s,
+                comment = %s,
+                decided_by = %s,
+                decided_at = now()
+            WHERE id = %s
+            """,
+            (decision, comment, user_id, approval["id"]),
+        )
+
+        if decision == "REJECTED":
+            new_status = "REJECTED"
+        else:
+            # Check whether any required review step is still pending.
+            cur.execute(
+                """
+                SELECT COUNT(*) AS pending_count
+                FROM approvals
+                WHERE contract_id = %s
+                  AND round = %s
+                  AND step IN ('LEGAL', 'FINANCE')
+                  AND decision = 'PENDING'
+                """,
+                (contract_id, contract["round"]),
+            )
+            pending = cur.fetchone()
+
+            new_status = (
+                "APPROVED"
+                if pending["pending_count"] == 0
+                else "LEGAL_FINANCE_REVIEW"
+            )
+
+        # Update the contract status.
+        cur.execute(
+            """
+            UPDATE contracts
+            SET status = %s,
+                updated_at = now()
+            WHERE id = %s
+            """,
+            (new_status, contract_id),
+        )
+
+        # Notify the requester about this review decision.
+        notification_type = (
+            "STEP_APPROVED" if decision == "APPROVED" else "STEP_REJECTED"
+        )
+
+        if decision == "APPROVED":
+            message = (
+                f"{role.title()} approved contract "
+                f"{contract['contract_number']}"
+            )
+        else:
+            message = (
+                f"Contract {contract['contract_number']} was rejected "
+                f"by {role.title()}. Reason: {comment}"
+            )
+
+        cur.execute(
+            """
+            INSERT INTO notifications (
+                user_id, contract_id, type, message
+            )
+            VALUES (%s, %s, %s::notification_type, %s)
+            """,
+            (
+                contract["owner_id"],
+                contract_id,
+                notification_type,
+                message,
+            ),
+        )
+
+        # Once every required step is approved, notify Procurement.
+        if new_status == "APPROVED":
+            cur.execute(
+                """
+                INSERT INTO notifications (
+                    user_id, contract_id, type, message
+                )
+                SELECT
+                    id,
+                    %s,
+                    'READY_TO_EXECUTE',
+                    %s
+                FROM users
+                WHERE role = 'PROCUREMENT'::user_role
+                """,
+                (
+                    contract_id,
+                    f"Contract {contract['contract_number']} is ready to execute",
+                ),
+            )
+
+        # Save the audit record in the same transaction.
+        action = "APPROVE" if decision == "APPROVED" else "REJECT"
+
+        write_audit(
+            cur,
+            user_id,
+            contract_id,
+            action,
+            "LEGAL_FINANCE_REVIEW",
+            new_status,
+            detail={
+                "step": role,
+                "decision": decision,
+                "comment": comment,
+            },
+        )
+
+        return {
+            "contract_id": contract_id,
+            "status": new_status,
+        }
+
+
 def mark_contract_executed(contract_id: UUID, user_id: UUID) -> Optional[dict]:
     """US-07: APPROVED -> ACTIVE with executed_at = now, plus its EXECUTE audit row.
     Updates only if the contract is STILL Approved. Returns None if nothing was updated."""
