@@ -1,0 +1,146 @@
+/*
+ * Northstar CLM design tokens.
+ * Layer 1 (primitives) is the raw palette; components must only use layer 2 (semantic) tokens,
+ * so light and dark mode are just two mappings of the same names.
+ */
+
+:root {
+  /* ---- Layer 1: primitives ---- */
+  --navy-950: #0b1526;
+  --navy-900: #0f1e33;
+  --navy-800: #16294a;
+  --navy-700: #1e3a5f;
+
+  --teal-50: #effaf8;
+  --teal-100: #ccf1ea;
+  --teal-300: #5ed3c1;
+  --teal-400: #2dbba8;
+  --teal-500: #14a08f;
+  --teal-600: #0e8174;
+  --teal-700: #0f675f;
+
+  --slate-0: #ffffff;
+  --slate-50: #f5f7fa;
+  --slate-100: #edf1f5;
+  --slate-200: #dde3ea;
+  --slate-300: #c5ced8;
+  --slate-400: #94a1b2;
+  --slate-500: #677689;
+  --slate-600: #4b596b;
+
+  /* ---- Shape, type, motion (same in both modes) ---- */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 14px;
+  --text-lg: 16px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-full: 9999px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --transition: 150ms ease;
+}
+
+/* ---- Layer 2: semantic tokens, light ---- */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: var(--slate-50);
+  --surface: var(--slate-0);
+  --surface-sunken: var(--slate-100);
+  --surface-hover: var(--slate-50);
+  --border: var(--slate-200);
+  --border-strong: var(--slate-300);
+
+  --text: var(--navy-900);
+  --text-muted: var(--slate-600);
+  --text-subtle: var(--slate-500);
+
+  --accent: var(--teal-600);
+  --accent-hover: var(--teal-700);
+  --accent-soft: var(--teal-50);
+  --accent-text: var(--teal-700);
+  --on-accent: #ffffff;
+
+  --sidebar-bg: var(--navy-900);
+  --sidebar-text: #c7d2e0;
+  --sidebar-active-bg: rgb(45 187 168 / 0.16);
+  --sidebar-active-text: #ffffff;
+
+  --danger: #b42318;
+  --danger-hover: #912018;
+  --danger-text: #b42318;
+  --focus-ring: 0 0 0 3px rgb(14 129 116 / 0.35);
+  --shadow-card: 0 1px 2px rgb(15 30 51 / 0.05), 0 1px 3px rgb(15 30 51 / 0.08);
+
+  --status-draft-bg: var(--slate-100);
+  --status-draft-fg: var(--slate-600);
+  --status-procurement-bg: #e3eefb;
+  --status-procurement-fg: #1d5fa8;
+  --status-legalfin-bg: #eee9fb;
+  --status-legalfin-fg: #5b3fb0;
+  --status-approved-bg: #ddf5f1;
+  --status-approved-fg: var(--teal-700);
+  --status-active-bg: #e2f5e7;
+  --status-active-fg: #1e7a3c;
+  --status-rejected-bg: #fce8e8;
+  --status-rejected-fg: #b42318;
+  --status-pending-bg: #fdf3dc;
+  --status-pending-fg: #9a5b00;
+}
+
+/* ---- Layer 2: semantic tokens, dark ---- */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: var(--navy-950);
+  --surface: #111d30;
+  --surface-sunken: #0e1828;
+  --surface-hover: #16243a;
+  --border: #22324a;
+  --border-strong: #2e4060;
+
+  --text: #e6edf5;
+  --text-muted: #a3b1c2;
+  --text-subtle: #7d8ca0;
+
+  --accent: var(--teal-400);
+  --accent-hover: var(--teal-300);
+  --accent-soft: rgb(45 187 168 / 0.14);
+  --accent-text: var(--teal-300);
+  --on-accent: #04211d;
+
+  --sidebar-bg: #08111f;
+  --sidebar-text: #a3b1c2;
+  --sidebar-active-bg: rgb(45 187 168 / 0.16);
+  --sidebar-active-text: #ffffff;
+
+  --danger: #dc2626;
+  --danger-hover: #ef4444;
+  --danger-text: #fca5a5;
+  --focus-ring: 0 0 0 3px rgb(45 187 168 / 0.4);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+
+  --status-draft-bg: rgb(148 161 178 / 0.16);
+  --status-draft-fg: var(--slate-300);
+  --status-procurement-bg: rgb(96 165 250 / 0.16);
+  --status-procurement-fg: #93c5fd;
+  --status-legalfin-bg: rgb(167 139 250 / 0.16);
+  --status-legalfin-fg: #c4b5fd;
+  --status-approved-bg: rgb(45 187 168 / 0.16);
+  --status-approved-fg: var(--teal-300);
+  --status-active-bg: rgb(74 222 128 / 0.14);
+  --status-active-fg: #86efac;
+  --status-rejected-bg: rgb(248 113 113 / 0.16);
+  --status-rejected-fg: #fca5a5;
+  --status-pending-bg: rgb(251 191 36 / 0.14);
+  --status-pending-fg: #fcd34d;
+}
