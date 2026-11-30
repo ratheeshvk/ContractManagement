@@ -257,6 +257,18 @@ def _check_review_result(
             contract_id,
         )
 
+    if result == {"error": "INVALID_STATUS"}:
+        raise _deny(
+            user,
+            action,
+            ConflictError(
+                "INVALID_STATUS",
+                "A Rejected contract cannot be approved",
+            ),
+            contract_id,
+            "REJECTED",
+        )
+
     if result is None:
         raise _deny(
             user,
@@ -417,3 +429,61 @@ def execute_contract(contract_id: UUID, user: CurrentUser) -> dict:
         )
 
     return executed
+
+def revise_contract(contract_id: UUID, user: CurrentUser) -> dict:
+    """US-06: Allow the owner to revise a rejected contract."""
+    if user.role != "REQUESTER":
+        raise _deny(
+            user,
+            "REVISE",
+            ForbiddenError(
+                "ROLE_NOT_ALLOWED",
+                "Only Requesters can revise contracts",
+            ),
+            contract_id,
+        )
+
+    current = repository.find_contract(contract_id)
+
+    if current is None:
+        raise NotFoundError("CONTRACT_NOT_FOUND", "Contract not found")
+
+    if current["owner_id"] != user.user_id:
+        raise _deny(
+            user,
+            "REVISE",
+            ForbiddenError(
+                "NOT_OWNER",
+                "Only the contract owner can revise this contract",
+            ),
+            contract_id,
+            current["status"],
+        )
+
+    if current["status"] != "REJECTED":
+        raise _deny(
+            user,
+            "REVISE",
+            ConflictError(
+                "INVALID_STATUS",
+                "Only a Rejected contract can be revised",
+            ),
+            contract_id,
+            current["status"],
+        )
+
+    revised = repository.revise_rejected_contract(contract_id, user.user_id)
+
+    if revised is None:
+        raise _deny(
+            user,
+            "REVISE",
+            ConflictError(
+                "INVALID_STATUS",
+                "The contract status changed; refresh and try again",
+            ),
+            contract_id,
+            current["status"],
+        )
+
+    return revised
