@@ -1,0 +1,2698 @@
+{
+	"info": {
+		"_postman_id": "0b8f5d1e-3c47-4a8e-9f62-e2e000000001",
+		"name": "Northstar CLM - End-to-end flow",
+		"description": "One contract from creation to submission and audit history, in run order. Run the whole collection with the Collection Runner (or Newman) against a seeded database (`make db-reset`) and a running backend.\n\nFlow: sign in -> create Draft -> edit -> attach documents -> submit for approval -> track -> execute (refused, not approved) -> audit history.\n\nEvery endpoint is covered. The API has no approve/reject endpoint yet, so the main contract stops in PROCUREMENT_REVIEW; folder 8 executes the seeded APPROVED contract NS-1004 instead.\n\nUploads send `fixtures/sample-contract.pdf`. Newman: run from `docs/postman` or pass `--working-dir docs/postman`.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"id": "b934bcfc-1d22-4862-820b-f9f163b94680",
+			"name": "0. Health and sign in",
+			"description": "Mock login: each request stores a bearer token in a collection variable. The role is always read from the database.",
+			"item": [
+				{
+					"id": "53cab2e5-4ee1-4acc-b038-0aff8cc960fb",
+					"name": "Health",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/health",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"health"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 ok', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.json().status).to.eql('ok');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "548b5925-ad05-47fb-a9a3-d05bb9aed741",
+					"name": "Login as Requester 1 (Arun Kumar, owner)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"requester1@northstar.test\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token for requester1@northstar.test', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('requester1@northstar.test');",
+									"  pm.collectionVariables.set('requester1Token', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "620fc281-2a02-472b-b751-db845cbf7a87",
+					"name": "Login as Requester 2 (Neha Patel)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"requester2@northstar.test\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token for requester2@northstar.test', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('requester2@northstar.test');",
+									"  pm.collectionVariables.set('requester2Token', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "356ae131-63a7-497c-9867-4fbe9b5f6720",
+					"name": "Login as Procurement (Dana Lee)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"procurement@northstar.test\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token for procurement@northstar.test', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('procurement@northstar.test');",
+									"  pm.collectionVariables.set('procurementToken', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a47addef-9ea4-428a-b4a0-309a51ef6628",
+					"name": "Login as Legal (Ravi Kumar)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"legal@northstar.test\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token for legal@northstar.test', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('legal@northstar.test');",
+									"  pm.collectionVariables.set('legalToken', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "def22812-9a52-4714-bbe1-eb04c291cac3",
+					"name": "Login as Auditor (Sam Wilson)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"auditor@northstar.test\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with a bearer token for auditor@northstar.test', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.token_type).to.eql('bearer');",
+									"  pm.expect(body.user.email).to.eql('auditor@northstar.test');",
+									"  pm.collectionVariables.set('auditorToken', body.access_token);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "31ee51b6-8a7b-40b8-bb6f-881156203e89",
+					"name": "Login - unknown email -> 401",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/auth/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"auth",
+								"login"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"nobody@northstar.test\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 INVALID_LOGIN', () => {",
+									"  pm.response.to.have.status(401);",
+									"  pm.expect(pm.response.json().error.code).to.eql('INVALID_LOGIN');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "8eb62a92-ffef-4978-a8be-af1ec883f9fd",
+					"name": "Me (Requester 1)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, REQUESTER from the database', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.json().role).to.eql('REQUESTER');",
+									"  pm.expect(pm.response.json().id).to.eql(pm.collectionVariables.get('requester1Id'));",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "3a5a1035-c629-40f8-a01d-9a7ffcab6db2",
+					"name": "Me - no token -> 401",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/me",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"me"
+							]
+						},
+						"auth": {
+							"type": "noauth"
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('401 UNAUTHENTICATED', () => {",
+									"  pm.response.to.have.status(401);",
+									"  pm.expect(pm.response.json().error.code).to.eql('UNAUTHENTICATED');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "37d90d17-7a85-4758-9747-57fc82782c22",
+			"name": "1. Create the contract request (Draft)",
+			"description": "Requester 1 creates a Draft, reads it back and edits it. Stores `contractId` and `contractNumber` for the rest of the flow.",
+			"item": [
+				{
+					"id": "ad84d0e6-d2bc-43e2-b007-632aad4d90a5",
+					"name": "List suppliers",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/suppliers",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"suppliers"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with active suppliers', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const suppliers = pm.response.json();",
+									"  pm.expect(suppliers.map(s => s.id)).to.include(pm.collectionVariables.get('supplierId'));",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a0e99351-d1a9-4675-aff9-b3452e598d70",
+					"name": "Create contract - as Legal -> 403",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{legalToken}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Not allowed\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 ROLE_NOT_ALLOWED', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "9f91c7ff-b2ef-4348-b82b-29b60cb3964c",
+					"name": "Create contract - end before start -> 400",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Bad dates\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2026-06-01\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 names the end_date field', () => {",
+									"  pm.response.to.have.status(400);",
+									"  pm.expect(pm.response.json().error.fields[0].field).to.eql('end_date');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "d1404c0f-e4ba-4032-ba52-2264fc432977",
+					"name": "Create contract",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"E2E Stationery 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 5000,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 Draft, round 0, owned by the caller', () => {",
+									"  pm.response.to.have.status(201);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.status).to.eql('DRAFT');",
+									"  pm.expect(body.round).to.eql(0);",
+									"  pm.expect(body.contract_number).to.match(/^NS-\\d+$/);",
+									"  pm.expect(body.owner.id).to.eql(pm.collectionVariables.get('requester1Id'));",
+									"  pm.collectionVariables.set('contractId', body.id);",
+									"  pm.collectionVariables.set('contractNumber', body.contract_number);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a1b62214-0b6c-4394-b672-9096843272f0",
+					"name": "Get contract detail",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 Draft with supplier and owner', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.id).to.eql(pm.collectionVariables.get('contractId'));",
+									"  pm.expect(body.status).to.eql('DRAFT');",
+									"  pm.expect(body.supplier.id).to.eql(pm.collectionVariables.get('supplierId'));",
+									"  pm.expect(body.executed_at).to.eql(null);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "547280f4-9304-480c-9f9f-f29e13fddc5c",
+					"name": "Get contract - another Requester -> 404",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester2Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('404 CONTRACT_NOT_FOUND', () => {",
+									"  pm.response.to.have.status(404);",
+									"  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "95f0d61b-62e8-44db-affa-e8a1885f8d43",
+					"name": "Edit Draft",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"E2E Stationery and paper 2027\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 6500,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with the new values', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.title).to.eql('E2E Stationery and paper 2027');",
+									"  pm.expect(body.value_usd).to.eql('6500.00');",
+									"  pm.expect(body.status).to.eql('DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "d486f45f-2b31-4263-a42f-86e22e5f94c2",
+					"name": "Edit Draft - not the owner -> 403",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester2Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Hijack\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 NOT_OWNER', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "d1004873-c45c-4f20-adb2-9b81bb8a5ce3",
+			"name": "2. Delete a throwaway Draft",
+			"description": "Covers DELETE: a never-submitted Draft can be deleted by its owner. Uses its own contract so the main flow is untouched.",
+			"item": [
+				{
+					"id": "a0ad6c22-b83a-46a4-87a6-69aee70465bc",
+					"name": "Create throwaway Draft",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"E2E throwaway draft\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 100,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 Draft', () => {",
+									"  pm.response.to.have.status(201);",
+									"  pm.collectionVariables.set('throwawayContractId', pm.response.json().id);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "8c45faad-d4f5-4bfb-b6ca-c6adb46f9c9c",
+					"name": "Delete Draft",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{throwawayContractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{throwawayContractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('204 deleted', () => pm.response.to.have.status(204));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "caa77b4e-dcc2-4fb3-95b8-8c7bcba88184",
+					"name": "Delete Draft again -> 404",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{throwawayContractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{throwawayContractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('404 CONTRACT_NOT_FOUND', () => {",
+									"  pm.response.to.have.status(404);",
+									"  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "326872fc-7d9a-400e-bbf4-5ea6bed91be5",
+			"name": "3. Attach contract documents",
+			"description": "Submitting needs a current document. Uploads use `fixtures/sample-contract.pdf` (relative to this collection's folder; re-select the file in Postman if it shows as missing).",
+			"item": [
+				{
+					"id": "c1945b6a-6dff-4efc-afad-bda834febc49",
+					"name": "Submit without a document -> 400",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/submit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"submit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 NO_DOCUMENT', () => {",
+									"  pm.response.to.have.status(400);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NO_DOCUMENT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a9812308-e046-4d7d-a065-b68a9752d430",
+					"name": "Upload document - not the owner -> 403",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/documents",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"documents"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester2Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "fixtures/sample-contract.pdf"
+								},
+								{
+									"key": "access_role",
+									"type": "text",
+									"value": "ALL"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 NOT_OWNER', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "cb8b49f6-f088-431d-bb51-67c6b0ac7f8a",
+					"name": "Upload document v1",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/documents",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"documents"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "fixtures/sample-contract.pdf"
+								},
+								{
+									"key": "access_role",
+									"type": "text",
+									"value": "ALL"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 version 1, current', () => {",
+									"  pm.response.to.have.status(201);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.version).to.eql(1);",
+									"  pm.expect(body.is_current).to.eql(true);",
+									"  pm.expect(body.status).to.eql('CURRENT');",
+									"  pm.collectionVariables.set('documentV1Id', body.id);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "df2725b5-d54f-4d69-a637-8c2aa54a87b1",
+					"name": "Upload document v2 (replaces v1)",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/documents",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"documents"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "fixtures/sample-contract.pdf"
+								},
+								{
+									"key": "access_role",
+									"type": "text",
+									"value": "ALL"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('201 version 2, current', () => {",
+									"  pm.response.to.have.status(201);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.version).to.eql(2);",
+									"  pm.expect(body.is_current).to.eql(true);",
+									"  pm.collectionVariables.set('documentId', body.id);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "7d5e57ff-9efc-417d-98bc-23734c5e4666",
+					"name": "List documents",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/documents",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"documents"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, v2 current and v1 superseded', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const docs = pm.response.json();",
+									"  const v1 = docs.find(d => d.id === pm.collectionVariables.get('documentV1Id'));",
+									"  const v2 = docs.find(d => d.id === pm.collectionVariables.get('documentId'));",
+									"  pm.expect(v1.status).to.eql('SUPERSEDED');",
+									"  pm.expect(v2.status).to.eql('CURRENT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "ad59d4e2-bf54-41a4-908a-77daa7abc993",
+					"name": "Download current document (as Procurement)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/documents/{{documentId}}/download",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"documents",
+								"{{documentId}}",
+								"download"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{procurementToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 with the file as an attachment', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.headers.get('Content-Disposition')).to.include('sample-contract.pdf');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "5afef9e9-415f-494d-a034-8b26ec99e75c",
+			"name": "4. Submit for approval",
+			"description": "The owner submits the Draft: status becomes PROCUREMENT_REVIEW, round 1, with one pending Procurement step. After that the contract is locked.",
+			"item": [
+				{
+					"id": "de1f2d98-5f4d-4816-95cf-3a31045bbd36",
+					"name": "Submit - as Procurement -> 403",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/submit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"submit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{procurementToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 ROLE_NOT_ALLOWED', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "64027928-db2b-44db-869d-2e70d5ad4e6c",
+					"name": "Submit - not the owner -> 403",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/submit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"submit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester2Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 NOT_OWNER', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "3d2eaa39-2cd7-45ba-8fa8-b4aab98475d3",
+					"name": "Submit for approval",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/submit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"submit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 in Procurement review, round 1', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.status).to.eql('PROCUREMENT_REVIEW');",
+									"  pm.expect(body.round).to.eql(1);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "2d6b7768-8f58-4b25-a041-aaefa041ec0a",
+					"name": "Submit again -> 409",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/submit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"submit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_DRAFT', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "8726164f-016c-4481-8ef3-f9f5b3c785b1",
+					"name": "Edit after submit -> 409",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"contract_kind\": \"STANDALONE\",\n  \"supplier_id\": \"{{supplierId}}\",\n  \"title\": \"Too late\",\n  \"contract_type\": \"SUPPLY\",\n  \"value_usd\": 1,\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-12-31\",\n  \"notice_days\": 30,\n  \"auto_renew\": false\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_DRAFT', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "e8f38514-bf0e-441e-b7f0-63f05ea07474",
+					"name": "Upload after submit -> 409",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/documents",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"documents"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "fixtures/sample-contract.pdf"
+								},
+								{
+									"key": "access_role",
+									"type": "text",
+									"value": "ALL"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_DRAFT', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "3541d6d9-032f-4227-a0cc-676335399399",
+					"name": "Delete after submit -> 409",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_DRAFT', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_DRAFT');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "2144f110-0718-4d34-8e7d-8a7164887b69",
+			"name": "5. Track the contract",
+			"description": "Who has the contract now and for how long. Requesters see only their own; other roles see every contract.",
+			"item": [
+				{
+					"id": "c9819aa4-c35e-44b4-ade9-940ceba82807",
+					"name": "List my contracts in Procurement review",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts?status=PROCUREMENT_REVIEW&limit=200",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							],
+							"query": [
+								{
+									"key": "status",
+									"value": "PROCUREMENT_REVIEW"
+								},
+								{
+									"key": "limit",
+									"value": "200"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, includes the submitted contract with Procurement holding it', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const rows = pm.response.json();",
+									"  rows.forEach(r => pm.expect(r.status).to.eql('PROCUREMENT_REVIEW'));",
+									"  const mine = rows.find(r => r.id === pm.collectionVariables.get('contractId'));",
+									"  pm.expect(mine, 'submitted contract in the list').to.exist;",
+									"  pm.expect(mine.with.map(h => h.step)).to.eql(['PROCUREMENT']);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "a71162dc-4cf5-4225-89b7-4a01ffb4ffa2",
+					"name": "List contracts as Procurement (sees all)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts?limit=200",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts"
+							],
+							"query": [
+								{
+									"key": "limit",
+									"value": "200"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{procurementToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, sees contracts of several owners', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const owners = new Set(pm.response.json().map(r => r.owner.id));",
+									"  pm.expect(owners.size).to.be.above(1);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "190d89c4-d84e-41ec-8d13-f04bd46d59b9",
+					"name": "Tracker",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/tracker",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"tracker"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, one pending Procurement step in round 1', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.status).to.eql('PROCUREMENT_REVIEW');",
+									"  pm.expect(body.round).to.eql(1);",
+									"  pm.expect(body.with).to.have.lengthOf(1);",
+									"  pm.expect(body.with[0].role).to.eql('PROCUREMENT');",
+									"  pm.expect(body.approvals.map(a => [a.step, a.decision])).to.eql([['PROCUREMENT', 'PENDING']]);",
+									"  pm.expect(body.waiting_days).to.eql(0);",
+									"  pm.expect(body.history).to.eql([]);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "c4eb2a21-f8b9-4482-aa39-c4c8feedd97a",
+					"name": "Tracker - another Requester -> 404",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/tracker",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"tracker"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester2Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('404 CONTRACT_NOT_FOUND', () => {",
+									"  pm.response.to.have.status(404);",
+									"  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "19e9ca10-cb1e-464c-a71f-455208630c50",
+			"name": "6. Execute (blocked until approved)",
+			"description": "The API has no approve/reject endpoint yet, so this contract stays in Procurement review. Execute is refused here; see folder 8 for a successful execute.",
+			"item": [
+				{
+					"id": "37fdeb88-cfd3-40db-a3ff-f365681e5586",
+					"name": "Execute - as Requester -> 403",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/execute",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"execute"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 ROLE_NOT_ALLOWED', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "2ff0e975-d869-4d32-a6ba-f5262688a337",
+					"name": "Execute - not approved yet -> 409",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/execute",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"execute"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{procurementToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('409 NOT_APPROVED', () => {",
+									"  pm.response.to.have.status(409);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_APPROVED');",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "c9422679-f08e-4190-8d7e-730e40c4990c",
+			"name": "7. Audit history",
+			"description": "Every allowed and refused action above is in the audit trail.",
+			"item": [
+				{
+					"id": "9d65ddfb-c1ad-43ab-9b61-5528eecccd34",
+					"name": "Contract audit trail (as owner)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester1Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const rows = pm.response.json();",
+									"const allowed = rows.filter(r => r.result === 'ALLOWED').map(r => r.action);",
+									"pm.test('200, allowed actions in order', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(allowed).to.eql(['CREATE', 'EDIT', 'UPLOAD_DOCUMENT', 'UPLOAD_DOCUMENT', 'SUBMIT']);",
+									"});",
+									"pm.test('SUBMIT moved DRAFT -> PROCUREMENT_REVIEW', () => {",
+									"  const submit = rows.find(r => r.action === 'SUBMIT' && r.result === 'ALLOWED');",
+									"  pm.expect([submit.from_status, submit.to_status]).to.eql(['DRAFT', 'PROCUREMENT_REVIEW']);",
+									"  pm.expect(submit.actor.id).to.eql(pm.collectionVariables.get('requester1Id'));",
+									"  pm.expect(submit.contract_number).to.eql(pm.collectionVariables.get('contractNumber'));",
+									"});",
+									"pm.test('refusals are recorded as DENIED', () => {",
+									"  const denied = rows.filter(r => r.result === 'DENIED').map(r => `${r.action}:${r.detail.code}`);",
+									"  ['SUBMIT:NO_DOCUMENT', 'EDIT:NOT_OWNER', 'UPLOAD_DOCUMENT:NOT_OWNER', 'SUBMIT:NOT_OWNER',",
+									"   'SUBMIT:NOT_DRAFT', 'EDIT:NOT_DRAFT', 'EXECUTE:NOT_APPROVED']",
+									"    .forEach(d => pm.expect(denied).to.include(d));",
+									"});",
+									"pm.test('oldest first', () => {",
+									"  const at = rows.map(r => r.created_at);",
+									"  pm.expect(at).to.eql([...at].sort());",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "bbda9b94-b6f7-4b89-bfd4-464e5865d87f",
+					"name": "Contract audit trail (as Auditor)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{auditorToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200 for the Auditor', () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.expect(pm.response.json()[0].action).to.eql('CREATE');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "cdfd0936-2b8d-4b3f-bd9b-553abaef6984",
+					"name": "Contract audit trail - Legal -> 403",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{legalToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 NOT_OWNER_OR_AUDITOR', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('NOT_OWNER_OR_AUDITOR');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "212cafbe-6154-4d82-a7d7-853ab59c87f2",
+					"name": "Contract audit trail - another Requester -> 404",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{contractId}}/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{contractId}}",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{requester2Token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('404 CONTRACT_NOT_FOUND', () => {",
+									"  pm.response.to.have.status(404);",
+									"  pm.expect(pm.response.json().error.code).to.eql('CONTRACT_NOT_FOUND');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "cb493c41-6815-414a-a84d-83909e3e4891",
+					"name": "Search audit - this contract's DENIED rows (Auditor)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/audit?contract_id={{contractId}}&result=DENIED&limit=200",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"audit"
+							],
+							"query": [
+								{
+									"key": "contract_id",
+									"value": "{{contractId}}"
+								},
+								{
+									"key": "result",
+									"value": "DENIED"
+								},
+								{
+									"key": "limit",
+									"value": "200"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{auditorToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, only DENIED rows of this contract, newest first', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const rows = pm.response.json();",
+									"  pm.expect(rows.length).to.be.above(0);",
+									"  rows.forEach(r => {",
+									"    pm.expect(r.result).to.eql('DENIED');",
+									"    pm.expect(r.contract_id).to.eql(pm.collectionVariables.get('contractId'));",
+									"  });",
+									"  const at = rows.map(r => r.created_at);",
+									"  pm.expect(at).to.eql([...at].sort().reverse());",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "b276dc31-a776-4f32-8821-a07c9718acf9",
+					"name": "Search audit - today (Auditor)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/audit?from={{today}}&to={{today}}&limit=200",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"audit"
+							],
+							"query": [
+								{
+									"key": "from",
+									"value": "{{today}}"
+								},
+								{
+									"key": "to",
+									"value": "{{today}}"
+								},
+								{
+									"key": "limit",
+									"value": "200"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{auditorToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, includes the SUBMIT of this contract', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const rows = pm.response.json();",
+									"  pm.expect(rows.some(r => r.action === 'SUBMIT' && r.result === 'ALLOWED'",
+									"    && r.contract_id === pm.collectionVariables.get('contractId'))).to.eql(true);",
+									"});"
+								]
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.collectionVariables.set('today', new Date().toISOString().slice(0, 10));"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "51abcd36-c0d5-4649-bc1e-616f8aafb667",
+					"name": "Search audit - from after to -> 400",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/audit?from=2026-12-01&to=2026-11-01",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"audit"
+							],
+							"query": [
+								{
+									"key": "from",
+									"value": "2026-12-01"
+								},
+								{
+									"key": "to",
+									"value": "2026-11-01"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{auditorToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('400 INVALID_DATE_RANGE', () => {",
+									"  pm.response.to.have.status(400);",
+									"  pm.expect(pm.response.json().error.code).to.eql('INVALID_DATE_RANGE');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "cec157f2-4820-4625-b138-776e7df143e9",
+					"name": "Search audit - as Legal -> 403",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{legalToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('403 ROLE_NOT_ALLOWED', () => {",
+									"  pm.response.to.have.status(403);",
+									"  pm.expect(pm.response.json().error.code).to.eql('ROLE_NOT_ALLOWED');",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "3e2336ee-217a-4403-acc5-11130d45834a",
+					"name": "Delete audit entries -> 405",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{auditorToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('405, the trail cannot be deleted', () => pm.response.to.have.status(405));"
+								]
+							}
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "6edbaec1-c050-4477-8e46-cedde7173081",
+			"name": "8. Optional: execute seeded approved contract (NS-1004)",
+			"description": "Changes seed data: NS-1004 goes from APPROVED to ACTIVE. Passes once per `make db-reset`; later runs get 409 NOT_APPROVED.",
+			"item": [
+				{
+					"id": "a0d30e80-16af-485e-a9a7-047674c5fc2b",
+					"name": "Execute NS-1004 (as Procurement)",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{approvedContractId}}/execute",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{approvedContractId}}",
+								"execute"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{procurementToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, now ACTIVE with executed_at', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const body = pm.response.json();",
+									"  pm.expect(body.status).to.eql('ACTIVE');",
+									"  pm.expect(body.executed_at).to.not.eql(null);",
+									"});"
+								]
+							}
+						}
+					]
+				},
+				{
+					"id": "45130a3b-5d86-4bb2-be8b-3ec3ec42a2e1",
+					"name": "NS-1004 audit trail ends with EXECUTE (Auditor)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/api/contracts/{{approvedContractId}}/audit",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"contracts",
+								"{{approvedContractId}}",
+								"audit"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{auditorToken}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": [],
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('200, last allowed row is EXECUTE APPROVED -> ACTIVE', () => {",
+									"  pm.response.to.have.status(200);",
+									"  const last = pm.response.json().filter(r => r.result === 'ALLOWED').pop();",
+									"  pm.expect(last.action).to.eql('EXECUTE');",
+									"  pm.expect([last.from_status, last.to_status]).to.eql(['APPROVED', 'ACTIVE']);",
+									"});"
+								]
+							}
+						}
+					]
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "http://127.0.0.1:8000",
+			"type": "string"
+		},
+		{
+			"key": "requester1Id",
+			"value": "11111111-0000-0000-0000-000000000001",
+			"type": "string",
+			"description": "Arun Kumar, REQUESTER (owner in this flow)"
+		},
+		{
+			"key": "supplierId",
+			"value": "22222222-0000-0000-0000-000000000004",
+			"type": "string",
+			"description": "Delta Office Supplies"
+		},
+		{
+			"key": "approvedContractId",
+			"value": "33333333-0000-0000-0000-000000001004",
+			"type": "string",
+			"description": "NS-1004, seeded APPROVED"
+		},
+		{
+			"key": "requester1Token",
+			"value": "",
+			"type": "string",
+			"description": "Set by folder 0"
+		},
+		{
+			"key": "requester2Token",
+			"value": "",
+			"type": "string",
+			"description": "Set by folder 0"
+		},
+		{
+			"key": "procurementToken",
+			"value": "",
+			"type": "string",
+			"description": "Set by folder 0"
+		},
+		{
+			"key": "legalToken",
+			"value": "",
+			"type": "string",
+			"description": "Set by folder 0"
+		},
+		{
+			"key": "auditorToken",
+			"value": "",
+			"type": "string",
+			"description": "Set by folder 0"
+		},
+		{
+			"key": "contractId",
+			"value": "",
+			"type": "string",
+			"description": "Set by \"Create contract\""
+		},
+		{
+			"key": "contractNumber",
+			"value": "",
+			"type": "string",
+			"description": "Set by \"Create contract\""
+		},
+		{
+			"key": "throwawayContractId",
+			"value": "",
+			"type": "string",
+			"description": "Set by \"Create throwaway Draft\""
+		},
+		{
+			"key": "documentV1Id",
+			"value": "",
+			"type": "string",
+			"description": "Set by \"Upload document v1\""
+		},
+		{
+			"key": "documentId",
+			"value": "",
+			"type": "string",
+			"description": "Current document, set by \"Upload document v2\""
+		},
+		{
+			"key": "today",
+			"value": "",
+			"type": "string",
+			"description": "Set before \"Search audit - today\""
+		}
+	]
+}
