@@ -14,6 +14,7 @@ Run in order (or `make db-setup` from the repository root). Every script is safe
 | `02_create_indexes.sql` | `clm_admin` | Indexes from the Solution Design, plus one current document per contract |
 | `03_grants.sql` | `clm_admin` | `clm_app` gets full access except `audit_log`, which is SELECT and INSERT only |
 | `04_sample_data.sql` | `clm_app` | Synthetic users, suppliers, contracts, documents, approvals, notifications and audit history |
+| `05_audit_log_created_index.sql` | `clm_admin` | US-11: index for the newest-first audit search across contracts |
 
 ## Tables
 

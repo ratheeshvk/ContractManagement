@@ -15,6 +15,7 @@ STEPS = [
     ("ADMIN_DATABASE_URL", SQL_DIR / "01_create_tables.sql"),
     ("ADMIN_DATABASE_URL", SQL_DIR / "02_create_indexes.sql"),
     ("ADMIN_DATABASE_URL", SQL_DIR / "03_grants.sql"),
+    ("ADMIN_DATABASE_URL", SQL_DIR / "05_audit_log_created_index.sql"),
     ("DATABASE_URL", SQL_DIR / "04_sample_data.sql"),
 ]
 

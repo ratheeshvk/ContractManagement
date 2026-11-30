@@ -19,7 +19,7 @@ _CONTRACT_SELECT = """
            c.title, c.contract_type, c.value_usd, c.value_ceiling_usd,
            c.start_date, c.end_date, c.notice_days, c.auto_renew, c.owner_id,
            json_build_object('id', u.id, 'name', u.name) AS owner,
-           c.created_at, c.updated_at
+           c.executed_at, c.created_at, c.updated_at
     FROM contracts c
     JOIN users u ON u.id = c.owner_id
 """
@@ -211,6 +211,7 @@ def delete_draft_contract(
         )
 
         return True
+
 
 
 # ============================================================
@@ -478,3 +479,24 @@ def decide_procurement_approval(
             "contract_id": contract_id,
             "status": new_status,
         }
+
+def mark_contract_executed(contract_id: UUID, user_id: UUID) -> Optional[dict]:
+    """US-07: APPROVED -> ACTIVE with executed_at = now, plus its EXECUTE audit row.
+    Updates only if the contract is STILL Approved. Returns None if nothing was updated."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            UPDATE contracts
+            SET status = 'ACTIVE', executed_at = now(), updated_at = now()
+            WHERE id = %s AND status = 'APPROVED'
+            RETURNING executed_at
+            """,
+            (contract_id,),
+        )
+        row = cur.fetchone()
+        if row is None:
+            return None
+        write_audit(cur, user_id, contract_id, "EXECUTE", "APPROVED", "ACTIVE",
+                    detail={"executed_at": row["executed_at"]})
+        cur.execute(_CONTRACT_SELECT + " WHERE c.id = %s", (contract_id,))
+        return cur.fetchone()
