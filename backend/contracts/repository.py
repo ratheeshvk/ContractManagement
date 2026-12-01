@@ -219,7 +219,7 @@ def delete_draft_contract(
 # ============================================================
 
 def list_pending_approvals(user_id: UUID) -> list[dict]:
-    """Return pending Procurement approvals available to this user."""
+    """Return pending current-round Procurement approvals available to this user."""
 
     query = """
         SELECT
@@ -236,6 +236,7 @@ def list_pending_approvals(user_id: UUID) -> list[dict]:
         JOIN contracts c ON c.id = a.contract_id
         JOIN suppliers s ON s.id = c.supplier_id
         WHERE a.decision = 'PENDING'
+          AND a.round = c.round
           AND a.step = 'PROCUREMENT'
           AND a.approver_role = 'PROCUREMENT'
           AND c.status = 'PROCUREMENT_REVIEW'
@@ -487,13 +488,13 @@ def decide_procurement_approval(
         }
 
 def list_pending_review_approvals(user_id: UUID, role: str) -> list[dict]:
-    """US-05: Return pending Legal or Finance approvals for the logged-in user."""
+    """Return pending current-round Legal or Finance approvals for the user."""
     if role not in ("LEGAL", "FINANCE"):
         raise ValueError("Role must be LEGAL or FINANCE")
 
     query = """
         SELECT
-            a.id AS approval_id,
+            a.id,
             a.contract_id,
             c.contract_number,
             c.title,
@@ -506,6 +507,7 @@ def list_pending_review_approvals(user_id: UUID, role: str) -> list[dict]:
         JOIN contracts c ON c.id = a.contract_id
         JOIN suppliers s ON s.id = c.supplier_id
         WHERE a.decision = 'PENDING'
+          AND a.round = c.round
           AND a.step = %s::approval_step
           AND a.approver_role = %s::user_role
           AND c.status = 'LEGAL_FINANCE_REVIEW'

@@ -1,0 +1,101 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { renderApp, jsonResponse, signedInAs } from '../test/utils';
+import type { ContractSummary, PendingApproval, Role } from '../type';
+
+const pendingItem = (overrides: Partial<PendingApproval> = {}): PendingApproval => ({
+  id: 'approval-1',
+  contract_id: 'contract-1',
+  contract_number: 'NS-2001',
+  title: 'Cloud hosting agreement',
+  supplier_name: 'Acme Cloud',
+  round: 2,
+  step: 'LEGAL',
+  decision: 'PENDING',
+  created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000 - 1000).toISOString(),
+  ...overrides,
+});
+
+const approvedContract: ContractSummary = {
+  id: 'contract-approved',
+  contract_number: 'NS-2002',
+  contract_kind: 'STANDALONE',
+  title: 'Facilities agreement',
+  supplier: 'Northstar Facilities',
+  owner: { id: 'owner-1', name: 'Arun Kumar' },
+  status: 'APPROVED',
+  value_usd: '60000.00',
+  with: [],
+  waiting_days: null,
+  updated_at: new Date().toISOString(),
+};
+
+describe('My approvals page', () => {
+  it('shows pending items with waiting days and links to the contract', async () => {
+    const fetch = signedInAs('LEGAL', {
+      'GET /api/approvals/pending': () => jsonResponse([pendingItem()]),
+    });
+
+    renderApp('/approvals');
+
+    const row = await screen.findByRole('row', { name: /NS-2001/ });
+    expect(within(row).getByText('5 d')).toBeInTheDocument();
+    expect(within(row).getByRole('link', { name: 'NS-2001' })).toHaveAttribute(
+      'href',
+      '/contracts/contract-1',
+    );
+    expect(fetch.mock.calls.some(([url]) => new URL(String(url)).pathname === '/api/approvals/pending'))
+      .toBe(true);
+  });
+
+  it('shows the Procurement ready-to-execute section', async () => {
+    signedInAs('PROCUREMENT', {
+      'GET /api/approvals/pending': () => jsonResponse([]),
+      'GET /api/contracts': (url) => {
+        expect(new URL(url).searchParams.get('status')).toBe('APPROVED');
+        return jsonResponse([approvedContract]);
+      },
+    });
+
+    renderApp('/approvals');
+
+    expect(await screen.findByRole('heading', { name: 'Ready to execute' })).toBeInTheDocument();
+    expect(screen.getByText('NS-2002')).toBeInTheDocument();
+  });
+
+  it('shows an empty state and refreshes the queue when the window regains focus', async () => {
+    let refreshed = false;
+    signedInAs('FINANCE', {
+      'GET /api/approvals/pending': () =>
+        jsonResponse(refreshed ? [] : [pendingItem({ step: 'FINANCE' })]),
+    });
+
+    renderApp('/approvals');
+
+    expect(await screen.findByText('NS-2001')).toBeInTheDocument();
+    expect(await screen.findByLabelText('1 pending approvals')).toBeInTheDocument();
+    refreshed = true;
+    fireEvent.focus(window);
+
+    expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
+    expect(await screen.findByLabelText('0 pending approvals')).toBeInTheDocument();
+  });
+
+  it.each(['REQUESTER', 'AUDITOR'] as Role[])(
+    'does not request pending approvals for %s',
+    async (role) => {
+      const fetch = signedInAs(role, {
+        'GET /api/approvals/pending': () => jsonResponse([pendingItem()]),
+      });
+
+      renderApp('/approvals');
+      await waitFor(() => {
+        expect(screen.getByTestId('location').textContent).not.toBe('/approvals');
+      });
+
+      expect(
+        fetch.mock.calls.some(([url]) => new URL(String(url)).pathname === '/api/approvals/pending'),
+      ).toBe(false);
+    },
+  );
+});
