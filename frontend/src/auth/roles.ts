@@ -23,6 +23,7 @@ export interface NavItem {
 }
 
 export const NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Dashboard', roles: ['REQUESTER', 'PROCUREMENT', 'LEGAL', 'FINANCE', 'AUDITOR'] },
   { to: '/contracts', label: 'Contracts', roles: ['REQUESTER', 'PROCUREMENT', 'LEGAL', 'FINANCE', 'AUDITOR'] },
   { to: '/approvals', label: 'My approvals', roles: REVIEWER_ROLES },
   { to: '/audit', label: 'Audit log', roles: ['AUDITOR'] },

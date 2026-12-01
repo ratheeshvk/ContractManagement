@@ -1017,15 +1017,15 @@ Every card is self-contained. "Starts from" names the seed rows to use; nothing 
 - Given the count tiles, when I compare them with the contract list filtered by status, then the numbers match.
 - Given a tile or a pending item, when I select it, then I go to the matching contracts or the contract itself.
 
-**Backend — owns** `routers/dashboard.py`, `services/dashboard.py`, `tests/test_us12_dashboard.py`
+**Backend — owns** `backend/dashboard/`, `backend/tests/test_us12_dashboard.py`
 
-- `GET /api/dashboard` → `Dashboard`: counts from `visible_contracts_query` grouped by status (every status key present, 0 if none); `my_pending` from `services/pending.list_for` (empty for non-approvers; if US-09 isn't merged, use the Wave 0 stub that returns `[]`); 10 most recent visible contracts; unread notification count.
+- `GET /api/dashboard` → `Dashboard`: unpaginated counts using the contract-list visibility predicate (every status key present, 0 if none); `my_pending` from the existing US-09 service (empty for non-approvers); 10 most recent visible contract summaries; caller's unread notification count.
 
-**Frontend — owns** `pages/Dashboard.tsx`, `mocks/us12.json`; route `/` (replaces the placeholder)
+**Frontend — owns** `frontend/src/pages/DashboardPage.tsx`; route `/` is the post-login home for all roles, while an explicit `?next=` is preserved.
 
-- Tiles per status linking to `/contracts?status=…`; My pending list linking to the contract; recent contracts; a slot for `NotificationsPanel` (US-13).
+- Tiles per status linking to `/contracts?status=…`; My pending and recent contract links; unread notification count. The notification list and mark-read actions are deferred to US-13.
 
-**Tests:** Procurement counts equal `GET /api/contracts?status=` totals for each status; requester2 sees only NS-1009 in counts; Legal `my_pending` equals `/api/approvals/pending` for legal@; unread count for requester1 = 2.
+**Tests:** counts match the full visible contract list by status, including beyond one page; requesters see only their own and their masters' child contracts; reviewers' `my_pending` equals `/api/approvals/pending`; unread counts are scoped to the caller.
 
 #### US-13 Get notified of approvals, rejections and assignments
 

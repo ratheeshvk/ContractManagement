@@ -108,6 +108,7 @@ Production build: `npm run build` (output in `dist/`).
 | POST | `/api/auth/login` | Mock login with a seeded email; returns a bearer token (no token needed) |
 | GET | `/api/me` | The signed-in user and role |
 | GET | `/api/suppliers` | Active suppliers for the contract form |
+| GET | `/api/dashboard` | Status counts, pending approvals, recently updated contracts and unread count for the signed-in user |
 | POST | `/api/contracts` | Requester creates a STANDALONE or MASTER contract in Draft (201) |
 | PUT | `/api/contracts/{id}` | Owner edits a Draft |
 | DELETE | `/api/contracts/{id}` | Owner deletes a Draft that was never submitted (204) |

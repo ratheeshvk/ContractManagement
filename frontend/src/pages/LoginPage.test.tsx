@@ -21,11 +21,11 @@ function loginApi() {
 
 describe('LoginPage', () => {
   it.each([
-    ['Arun Kumar', 'REQUESTER', '/contracts'],
-    ['Dana Lee', 'PROCUREMENT', '/approvals'],
-    ['Ravi Kumar', 'LEGAL', '/approvals'],
-    ['Maria Chen', 'FINANCE', '/approvals'],
-    ['Sam Wilson', 'AUDITOR', '/audit'],
+    ['Arun Kumar', 'REQUESTER', '/'],
+    ['Dana Lee', 'PROCUREMENT', '/'],
+    ['Ravi Kumar', 'LEGAL', '/'],
+    ['Maria Chen', 'FINANCE', '/'],
+    ['Sam Wilson', 'AUDITOR', '/'],
   ] as [string, Role, string][])('picking %s calls login, stores the token and lands on %s home', async (name, role, home) => {
     const fetch = loginApi();
     renderApp('/login');
@@ -48,7 +48,7 @@ describe('LoginPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Sign in' }));
 
     await screen.findByRole('navigation', { name: 'Main' });
-    expect(location()).toBe('/audit');
+    expect(location()).toBe('/');
   });
 
   it('a ?next= URL wins over the role home', async () => {
@@ -68,7 +68,7 @@ describe('LoginPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Arun Kumar/ }));
 
     await screen.findByRole('navigation', { name: 'Main' });
-    expect(location()).toBe('/contracts');
+    expect(location()).toBe('/');
   });
 
   it('an unknown email shows the API message under the field and stays on the page', async () => {

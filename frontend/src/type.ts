@@ -153,6 +153,13 @@ export interface ContractSummary {
   updated_at: string;
 }
 
+export interface Dashboard {
+  unread_notifications: number;
+  counts_by_status: Record<ContractStatus, number>;
+  my_pending: PendingApproval[];
+  recent_contracts: ContractSummary[];
+}
+
 export interface ContractDetail {
   id: string;
   contract_number: string;

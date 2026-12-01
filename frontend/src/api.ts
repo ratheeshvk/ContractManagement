@@ -9,6 +9,7 @@ import type {
   ContractInput,
   ContractListQuery,
   ContractSummary,
+  Dashboard,
   DecisionResult,
   DownloadedFile,
   HealthStatus,
@@ -226,6 +227,10 @@ export function executeContract(id: string): Promise<Contract> {
 
 export function listPendingApprovals(): Promise<PendingApproval[]> {
   return request<PendingApproval[]>('/api/approvals/pending');
+}
+
+export function getDashboard(): Promise<Dashboard> {
+  return request<Dashboard>('/api/dashboard');
 }
 
 // ---- audit (US-11) ----

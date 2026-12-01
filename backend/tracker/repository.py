@@ -7,6 +7,14 @@ from psycopg.rows import dict_row
 
 from database import get_connection
 
+_CONTRACT_FROM = """
+    FROM contracts c
+    JOIN suppliers s ON s.id = c.supplier_id
+    JOIN users o ON o.id = c.owner_id
+    LEFT JOIN contracts p ON p.id = c.parent_contract_id
+    WHERE (%(see_all)s OR c.owner_id = %(viewer)s OR p.owner_id = %(viewer)s)
+"""
+
 _CONTRACT_SELECT = """
     SELECT c.id, c.contract_number, c.contract_kind::text AS contract_kind,
            c.status::text AS status, c.round, c.title, c.contract_type,
@@ -17,12 +25,16 @@ _CONTRACT_SELECT = """
            END AS parent,
            c.value_usd, c.value_ceiling_usd, c.start_date, c.end_date, c.notice_days,
            c.auto_renew, c.executed_at, c.created_at, c.updated_at
-    FROM contracts c
-    JOIN suppliers s ON s.id = c.supplier_id
-    JOIN users o ON o.id = c.owner_id
-    LEFT JOIN contracts p ON p.id = c.parent_contract_id
-    WHERE (%(see_all)s OR c.owner_id = %(viewer)s OR p.owner_id = %(viewer)s)
-"""
+""" + _CONTRACT_FROM
+
+
+def count_by_status(viewer_id: UUID, see_all: bool) -> dict[str, int]:
+    """Count all visible contracts, independently of list pagination."""
+    sql = "SELECT c.status::text AS status, count(*) AS count " + _CONTRACT_FROM
+    sql += " GROUP BY c.status"
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(sql, {"see_all": see_all, "viewer": viewer_id})
+        return {row["status"]: row["count"] for row in cur.fetchall()}
 
 
 def list_contracts(viewer_id: UUID, see_all: bool, status: Optional[str],

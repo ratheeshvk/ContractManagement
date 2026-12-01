@@ -3,16 +3,7 @@ import { Link } from 'react-router-dom';
 import { listContracts, listPendingApprovals } from '../api';
 import { useAuth } from '../auth/useAuth';
 import type { ContractSummary, PendingApproval } from '../type';
-
-const DAY_IN_MS = 24 * 60 * 60 * 1000;
-
-function daysWaiting(createdAt: string): number {
-  const createdAtMs = new Date(createdAt).getTime();
-  if (!Number.isFinite(createdAtMs)) {
-    throw new Error('The approvals queue returned an invalid creation date.');
-  }
-  return Math.max(0, Math.floor((Date.now() - createdAtMs) / DAY_IN_MS));
-}
+import { daysWaiting } from '../utils/waitingDays';
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Could not load approvals.';

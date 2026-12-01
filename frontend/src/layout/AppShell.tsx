@@ -53,6 +53,7 @@ export function AppShell() {
             <NavLink
               key={item.to}
               to={item.to}
+              end={item.to === '/'}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
             >
               <span>{item.label}</span>
