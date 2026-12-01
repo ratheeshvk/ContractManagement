@@ -951,13 +951,13 @@ Every card is self-contained. "Starts from" names the seed rows to use; nothing 
 - Given I am Legal, when I open My approvals, then I see only contracts with a Pending Legal step, oldest first, with days waiting.
 - Given I approve or reject a contract, when the list refreshes, then that contract is removed from it.
 
-**Backend — owns** `routers/pending.py`, `services/pending.py`, `tests/test_us09_pending.py`
+**Backend — owns** `contracts/router.py`, `contracts/service.py`, `contracts/repository.py`, `tests/test_us09_pending.py`
 
-- `GET /api/approvals/pending` (PROCUREMENT, LEGAL, FINANCE) → `[PendingItem]`: PENDING rows in each contract's current round, contract in a review status, and `assigned_to = user` or (`assigned_to` null and `approver_role = user.role`); oldest first. `services/pending.list_for(session, user)` is reused by the dashboard.
+- `GET /api/approvals/pending` (PROCUREMENT, LEGAL, FINANCE) → `[PendingApproval]`: the existing role-specific repository queries return PENDING rows from each contract's current round, for contracts in review status, assigned to the caller or unassigned to their role; oldest first. The response includes `created_at`; the page derives days waiting from it.
 
-**Frontend — owns** `pages/MyApprovals.tsx`, `mocks/us09.json`; route `/approvals`
+**Frontend — owns** `frontend/src/pages/ApprovalsPage.tsx`, `frontend/src/layout/AppShell.tsx`; route `/approvals`. The page shows the queue and, for Procurement, approved contracts ready to execute. The navigation count refreshes on route changes and window focus.
 
-**Tests:** Legal sees NS-1004 only; Finance sees NS-1004, NS-1005, NS-1008-01; Procurement sees NS-1003; NS-1007 never appears; Requester 403.
+**Tests:** current-round filters exclude stale Legal, Finance and Procurement approvals; the queue is oldest first. With the current seed, Procurement sees NS-1002 and Finance sees NS-1003 and NS-1042-01; Requester receives 403.
 
 #### US-10 Restrict actions and documents by role
 
