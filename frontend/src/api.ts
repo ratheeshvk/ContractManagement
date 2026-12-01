@@ -27,12 +27,19 @@ export const SESSION_EXPIRED_KEY = 'clm-session-expired';
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly fields?: { field: string; message: string }[];
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    fields?: { field: string; message: string }[],
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
 }
 
@@ -102,6 +109,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
     err?.status ?? res.status,
     err?.code ?? 'ERROR',
     err?.message ?? `${res.status} ${res.statusText}`.trim(),
+    err?.fields,
   );
   // A 401 on login itself means "unknown email", not an expired session.
   if (res.status === 401 && token) handleUnauthorized();
