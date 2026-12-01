@@ -11,6 +11,7 @@ from uuid import UUID
 from psycopg.rows import dict_row
 
 from database import get_connection
+from notifications.events import notify_assignment
 from repository import write_audit
 
 
@@ -381,6 +382,7 @@ def decide_procurement_approval(
                         decision
                     )
                     VALUES (%s, %s, %s, %s, 'PENDING')
+                    RETURNING assigned_to, approver_role
                     """,
                     (
                         contract_id,
@@ -388,6 +390,14 @@ def decide_procurement_approval(
                         step,
                         step,
                     ),
+                )
+                assigned = cur.fetchone()
+                notify_assignment(
+                    cur,
+                    contract_id,
+                    assigned["approver_role"],
+                    assigned["assigned_to"],
+                    f"Contract {contract['contract_number']} is awaiting {step} review",
                 )
 
             # Notify the requester about Procurement's approval.
@@ -412,31 +422,6 @@ def decide_procurement_approval(
                     f"Procurement approved contract {contract['contract_number']}",
                 ),
             )
-
-            # Notify all users belonging to the next approval roles.
-            for step in steps:
-                cur.execute(
-                    """
-                    INSERT INTO notifications (
-                        user_id,
-                        contract_id,
-                        type,
-                        message
-                    )
-                    SELECT
-                        id,
-                        %s,
-                        'STEP_ASSIGNED',
-                        %s
-                    FROM users
-                    WHERE role = %s::user_role
-                    """,
-                    (
-                        contract_id,
-                        f"Contract {contract['contract_number']} is awaiting {step} review",
-                        step,
-                    ),
-                )
 
         else:
             # Notify the requester about Procurement's rejection.

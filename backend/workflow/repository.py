@@ -7,6 +7,7 @@ from uuid import UUID
 from psycopg.rows import dict_row
 
 from database import get_connection
+from notifications.events import notify_assignment
 from repository import write_audit
 
 
@@ -42,26 +43,18 @@ def submit_contract(contract_id: UUID, user_id: UUID) -> Optional[dict]:
             """
             INSERT INTO approvals (contract_id, round, step, approver_role, decision)
             VALUES (%s, %s, 'PROCUREMENT', 'PROCUREMENT', 'PENDING')
-            RETURNING id
+            RETURNING id, assigned_to, approver_role
             """,
             (contract_id, submitted["round"]),
         )
-        approval_id = cur.fetchone()["id"]
-
-        # No named assignee, so everyone in the Procurement role is told.
-        cur.execute("SELECT id FROM users WHERE role = 'PROCUREMENT'")
-        procurement_users = cur.fetchall()
+        approval = cur.fetchone()
+        approval_id = approval["id"]
         message = f'{submitted["contract_number"]} "{submitted["title"]}" is waiting for Procurement review'
-        for approver in procurement_users:
-            cur.execute(
-                """
-                INSERT INTO notifications (user_id, contract_id, type, message)
-                VALUES (%s, %s, 'STEP_ASSIGNED', %s)
-                """,
-                (approver["id"], contract_id, message),
-            )
+        notified = notify_assignment(
+            cur, contract_id, approval["approver_role"], approval["assigned_to"], message
+        )
 
         write_audit(cur, user_id, contract_id, "SUBMIT", "DRAFT", "PROCUREMENT_REVIEW",
                     detail={"round": submitted["round"], "approval_id": approval_id,
-                            "notified": len(procurement_users)})
+                            "notified": notified})
         return {"round": submitted["round"], "approval_id": approval_id}

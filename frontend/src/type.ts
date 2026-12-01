@@ -160,6 +160,17 @@ export interface Dashboard {
   recent_contracts: ContractSummary[];
 }
 
+export interface Notification {
+  id: string;
+  type: 'STEP_ASSIGNED' | 'STEP_APPROVED' | 'STEP_REJECTED' | 'READY_TO_EXECUTE';
+  contract_id: string | null;
+  contract_number: string | null;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  read_at: string | null;
+}
+
 export interface ContractDetail {
   id: string;
   contract_number: string;

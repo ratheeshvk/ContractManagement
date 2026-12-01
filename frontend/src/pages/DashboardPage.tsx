@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { getDashboard } from '../api';
 import { StatusPill } from '../components/StatusPill';
+import { NotificationsPanel } from '../components/NotificationsPanel';
+import type { NotificationsState } from '../hooks/useNotifications';
 import { CONTRACT_STATUSES, type ContractStatus, type Dashboard } from '../type';
 import { daysWaiting } from '../utils/waitingDays';
 
@@ -15,6 +17,7 @@ const STATUS_LABELS: Record<ContractStatus, string> = {
 };
 
 export function DashboardPage() {
+  const notifications = useOutletContext<NotificationsState>();
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -39,8 +42,8 @@ export function DashboardPage() {
           <h1 id="dashboard-heading">Dashboard</h1>
           <p className="muted">Your work at a glance.</p>
         </div>
-        {dashboard && (
-          <p className="notice">{dashboard.unread_notifications} unread notifications</p>
+        {notifications.unreadCount !== null && (
+          <p className="notice">{notifications.unreadCount} unread notifications</p>
         )}
       </header>
 
@@ -56,6 +59,7 @@ export function DashboardPage() {
 
       {dashboard && (
         <>
+          <NotificationsPanel notifications={notifications} />
           <section aria-labelledby="status-heading">
             <h2 id="status-heading">Contracts by status</h2>
             <div className="dashboard-tiles">

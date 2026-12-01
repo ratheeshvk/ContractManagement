@@ -109,9 +109,16 @@ Production build: `npm run build` (output in `dist/`).
 | GET | `/api/me` | The signed-in user and role |
 | GET | `/api/suppliers` | Active suppliers for the contract form |
 | GET | `/api/dashboard` | Status counts, pending approvals, recently updated contracts and unread count for the signed-in user |
+| GET | `/api/notifications?unread=` | The signed-in user's notifications; optionally filter by unread (`true` or `false`) |
+| POST | `/api/notifications/{id}/read` | Mark the user's notification read |
+| POST | `/api/notifications/read-all` | Mark all the user's notifications read and return the updated count |
 | POST | `/api/contracts` | Requester creates a STANDALONE or MASTER contract in Draft (201) |
 | PUT | `/api/contracts/{id}` | Owner edits a Draft |
 | DELETE | `/api/contracts/{id}` | Owner deletes a Draft that was never submitted (204) |
+
+Notifications appear on the dashboard and in the top bar. The unread count refreshes on
+navigation, window focus, and every 30 seconds. Opening a notification marks it read before
+opening its contract; approval events create notifications in the same transaction.
 
 ### Signing in (US-10)
 

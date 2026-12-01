@@ -16,6 +16,7 @@ function loginApi() {
         : errorResponse(401, 'INVALID_LOGIN', 'No user with that email');
     },
     'GET /api/me': () => jsonResponse(USERS.REQUESTER),
+    'GET /api/notifications': () => jsonResponse([]),
   });
 }
 
@@ -104,6 +105,6 @@ describe('LoginPage', () => {
 
     expect(await screen.findByTestId('user-chip')).toHaveTextContent('Arun Kumar · Requester');
     expect(location()).toBe('/contracts');
-    expect(fetch.mock.calls.map(([url]) => new URL(String(url)).pathname)).toEqual(['/api/me']);
+    expect(fetch.mock.calls.map(([url]) => new URL(String(url)).pathname)).toContain('/api/me');
   });
 });

@@ -4,10 +4,14 @@ import { listPendingApprovals } from '../api';
 import { navFor, REVIEWER_ROLES, ROLE_LABEL } from '../auth/roles';
 import { useAuth } from '../auth/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { NotificationsPanel } from '../components/NotificationsPanel';
+import { useNotifications } from '../hooks/useNotifications';
 
 export function AppShell() {
   const { user, signOut } = useAuth();
   const location = useLocation();
+  const notifications = useNotifications(user?.id, location.pathname);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [pendingCountError, setPendingCountError] = useState<string | null>(null);
 
@@ -80,13 +84,26 @@ export function AppShell() {
       <div className="main">
         <header className="topbar">
           <span className="spacer" />
+          <div className="notification-menu">
+            <button type="button" className="btn btn-ghost"
+              aria-label={notifications.unreadCount === null ? 'Notifications' : `Notifications, ${notifications.unreadCount} unread`}
+              aria-expanded={notificationsOpen}
+              onClick={() => setNotificationsOpen((open) => !open)}>
+              Notifications{notifications.unreadCount !== null ? ` (${notifications.unreadCount})` : ''}
+            </button>
+            {notificationsOpen && (
+              <div className="notification-popover card">
+                <NotificationsPanel notifications={notifications} />
+              </div>
+            )}
+          </div>
           <ThemeToggle />
           <span className="user-chip" data-testid="user-chip">
             {user.name} · {ROLE_LABEL[user.role]}
           </span>
         </header>
         <main className="content">
-          <Outlet />
+          <Outlet context={notifications} />
         </main>
       </div>
     </div>

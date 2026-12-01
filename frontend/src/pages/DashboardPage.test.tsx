@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { errorResponse, jsonResponse, renderApp, signedInAs } from '../test/utils';
-import type { ContractSummary, PendingApproval } from '../type';
+import type { ContractSummary, Notification, PendingApproval } from '../type';
 
 const pending: PendingApproval = {
   id: 'approval-1', contract_id: 'contract-1', contract_number: 'NS-2001',
@@ -27,10 +27,16 @@ const dashboard = {
   recent_contracts: [recent],
 };
 
+const notifications: Notification[] = ['n1', 'n2'].map((id) => ({
+  id, type: 'STEP_ASSIGNED', contract_id: 'contract-1', contract_number: 'NS-2001',
+  message: 'Assignment', is_read: false, created_at: '2026-12-01T10:00:00Z', read_at: null,
+}));
+
 describe('Dashboard', () => {
   it('shows dashboard data with links to filtered lists and contracts', async () => {
     signedInAs('LEGAL', {
       'GET /api/dashboard': () => jsonResponse(dashboard),
+      'GET /api/notifications': () => jsonResponse(notifications),
       'GET /api/approvals/pending': () => jsonResponse([pending]),
     });
     renderApp('/');
@@ -64,6 +70,7 @@ describe('Dashboard', () => {
       'GET /api/dashboard': () => failed
         ? errorResponse(503, 'UNAVAILABLE', 'Service unavailable')
         : jsonResponse(dashboard),
+      'GET /api/notifications': () => jsonResponse(notifications),
     });
     renderApp('/');
 
