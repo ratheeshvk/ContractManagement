@@ -73,3 +73,9 @@ class PendingApprovalResponse(BaseModel):
     step: str
     decision: str
     created_at: datetime
+
+class TransitionResult(BaseModel):
+    id: UUID
+    contract_number: str
+    status: str
+    round: int

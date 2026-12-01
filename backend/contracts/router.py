@@ -11,7 +11,13 @@ from pydantic import BaseModel
 from deps import CurrentUser, get_current_user, require_role
 
 from . import service
-from .models import ContractCreate, ContractResponse, ContractUpdate, SupplierResponse
+from .models import (
+    ContractCreate,
+    ContractResponse,
+    ContractUpdate,
+    SupplierResponse,
+    TransitionResult,
+)
 
 
 router = APIRouter(prefix="/api", tags=["Contracts"])
@@ -52,7 +58,6 @@ def delete_contract(
     return Response(status_code=204)
 
 
-
 # -------------------------
 # US-04: Procurement review
 # -------------------------
@@ -84,8 +89,34 @@ def reject_contract(
 ):
     return service.reject_contract(contract_id, request.comment, user)
 
-@router.post("/contracts/{contract_id}/execute", response_model=ContractResponse,
-             tags=["US-07 contract execution"])
-def execute_contract(contract_id: UUID,
-                     user: CurrentUser = Depends(require_role("PROCUREMENT", action="EXECUTE"))):
+
+# -------------------------
+# US-06: Reject, revise, resubmit
+# -------------------------
+
+@router.post(
+    "/contracts/{contract_id}/revise",
+    response_model=TransitionResult,
+    tags=["US-06 reject, revise and resubmit"],
+)
+def revise_contract(
+    contract_id: UUID,
+    user: CurrentUser = Depends(get_current_user),
+):
+    return service.revise_contract(contract_id, user)
+
+
+# -------------------------
+# US-07: Contract execution
+# -------------------------
+
+@router.post(
+    "/contracts/{contract_id}/execute",
+    response_model=ContractResponse,
+    tags=["US-07 contract execution"],
+)
+def execute_contract(
+    contract_id: UUID,
+    user: CurrentUser = Depends(require_role("PROCUREMENT", action="EXECUTE")),
+):
     return service.execute_contract(contract_id, user)

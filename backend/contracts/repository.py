@@ -290,7 +290,13 @@ def decide_procurement_approval(
 
         contract = cur.fetchone()
 
-        if contract is None or contract["status"] != "PROCUREMENT_REVIEW":
+        if contract is None:
+            return None
+
+        if contract["status"] == "REJECTED":
+            return {"error": "INVALID_STATUS"}
+
+        if contract["status"] != "PROCUREMENT_REVIEW":
             return None
 
         # Find and lock the pending Procurement approval.
@@ -544,7 +550,13 @@ def decide_review_approval(
         )
         contract = cur.fetchone()
 
-        if contract is None or contract["status"] != "LEGAL_FINANCE_REVIEW":
+        if contract is None:
+            return None
+
+        if contract["status"] == "REJECTED":
+            return {"error": "INVALID_STATUS"}
+
+        if contract["status"] != "LEGAL_FINANCE_REVIEW":
             return None
 
         # Lock this user's pending approval for their own review step.
@@ -751,3 +763,35 @@ def mark_contract_executed(contract_id: UUID, user_id: UUID) -> Optional[dict]:
                     detail={"executed_at": row["executed_at"]})
         cur.execute(_CONTRACT_SELECT + " WHERE c.id = %s", (contract_id,))
         return cur.fetchone()
+
+def revise_rejected_contract(contract_id: UUID, user_id: UUID) -> Optional[dict]:
+    """US-06: Move an owned rejected contract back to Draft.
+    Keep the existing approval history unchanged."""
+    with get_connection() as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute(
+            """
+            UPDATE contracts
+            SET status = 'DRAFT',
+                updated_at = now()
+            WHERE id = %s
+              AND status = 'REJECTED'
+            RETURNING id, contract_number, status, round
+            """,
+            (contract_id,),
+        )
+        revised = cur.fetchone()
+
+        if revised is None:
+            return None
+
+        write_audit(
+            cur,
+            user_id,
+            contract_id,
+            "REVISE",
+            "REJECTED",
+            "DRAFT",
+            detail={"round": revised["round"]},
+        )
+
+        return revised
