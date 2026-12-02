@@ -74,6 +74,18 @@
   --sidebar-text: #c7d2e0;
   --sidebar-active-bg: rgb(45 187 168 / 0.16);
   --sidebar-active-text: #ffffff;
+  --sidebar-hover-bg: rgb(255 255 255 / 0.06);
+  --sidebar-hover-text: #ffffff;
+  --sidebar-border: transparent;
+  --brand-text: #ffffff;
+  --brand-mark: var(--teal-500);
+  --on-brand-mark: #ffffff;
+
+  /* Glass effects; `none` / `transparent` keeps surfaces solid */
+  --bg-image: none;
+  --glass-blur: none;
+  --pill-border: transparent;
+  --pill-shine: none;
 
   --danger: #b42318;
   --danger-hover: #912018;
@@ -122,6 +134,17 @@
   --sidebar-text: #a3b1c2;
   --sidebar-active-bg: rgb(45 187 168 / 0.16);
   --sidebar-active-text: #ffffff;
+  --sidebar-hover-bg: rgb(255 255 255 / 0.06);
+  --sidebar-hover-text: #ffffff;
+  --sidebar-border: transparent;
+  --brand-text: #ffffff;
+  --brand-mark: var(--teal-500);
+  --on-brand-mark: #ffffff;
+
+  --bg-image: none;
+  --glass-blur: none;
+  --pill-border: transparent;
+  --pill-shine: none;
 
   --danger: #dc2626;
   --danger-hover: #ef4444;

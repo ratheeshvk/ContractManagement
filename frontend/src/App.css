@@ -8,6 +8,9 @@
 .sidebar {
   background: var(--sidebar-bg);
   color: var(--sidebar-text);
+  border-right: 1px solid var(--sidebar-border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   padding: var(--space-4) var(--space-3);
   display: flex;
   flex-direction: column;
@@ -19,7 +22,7 @@
   align-items: center;
   gap: var(--space-2);
   padding: 0 var(--space-2);
-  color: #ffffff;
+  color: var(--brand-text);
   font-weight: 600;
   font-size: var(--text-lg);
 }
@@ -30,8 +33,8 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
-  background: var(--teal-500);
-  color: #ffffff;
+  background: var(--brand-mark);
+  color: var(--on-brand-mark);
   font-size: var(--text-sm);
 }
 
@@ -47,7 +50,7 @@
   transition: background-color var(--transition), color var(--transition);
 }
 
-.nav-item:hover { background: rgb(255 255 255 / 0.06); color: #ffffff; text-decoration: none; }
+.nav-item:hover { background: var(--sidebar-hover-bg); color: var(--sidebar-hover-text); text-decoration: none; }
 .nav-item.active { background: var(--sidebar-active-bg); color: var(--sidebar-active-text); }
 
 .sidebar-footer { margin-top: auto; display: flex; flex-direction: column; }
@@ -66,8 +69,8 @@
   margin-left: auto;
   padding: 0 7px;
   border-radius: var(--radius-full);
-  background: var(--teal-500);
-  color: #ffffff;
+  background: var(--brand-mark);
+  color: var(--on-brand-mark);
   font-size: 11px;
   font-weight: 600;
 }
@@ -89,6 +92,8 @@
   padding: 0 var(--space-6);
   background: var(--surface);
   border-bottom: 1px solid var(--border);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
 
 .user-chip {
@@ -116,7 +121,7 @@
 .dashboard-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
 .dashboard-list li + li { border-top: 1px solid var(--border); }
 .notification-menu { position: relative; }
-.notification-popover { position: absolute; z-index: 10; top: 100%; right: 0; width: min(420px, 85vw); max-height: 70vh; overflow-y: auto; padding: var(--space-4); }
+.notification-popover { position: absolute; z-index: 10; top: 100%; right: 0; width: min(420px, 85vw); max-height: 70vh; overflow-y: auto; padding: var(--space-4); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
 .notifications-panel { display: flex; flex-direction: column; gap: var(--space-3); }
 .notifications-list { list-style: none; margin: 0; padding: 0; }
 .notifications-list li + li { border-top: 1px solid var(--border); }
