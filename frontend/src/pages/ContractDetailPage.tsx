@@ -18,6 +18,7 @@ export function ContractDetailPage() {
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState('');
+  const [syncError, setSyncError] = useState('');
   const [submitBanner, setSubmitBanner] = useState('');
 
   const refreshAll = useCallback(async () => {
@@ -28,8 +29,10 @@ export function ContractDetailPage() {
     ]);
     setContract(contractData);
     setTracker(trackerData);
+    setSyncError('');
   }, [id]);
 
+  // Initial load
   useEffect(() => {
     if (!id) return;
     let active = true;
@@ -38,6 +41,7 @@ export function ContractDetailPage() {
       setLoading(true);
       setNotFound(false);
       setError('');
+      setSyncError('');
       try {
         const [contractData, trackerData] = await Promise.all([
           api.getContract(id!),
@@ -64,13 +68,66 @@ export function ContractDetailPage() {
     };
   }, [id]);
 
+  // Revalidate when tab regains focus or visibility
+  useEffect(() => {
+    if (!id) return;
+
+    function handleFocusSync() {
+      if (document.visibilityState === 'visible') {
+        void refreshAll().catch(() => {
+          // Silent on background focus sync; user can still interact normally
+        });
+      }
+    }
+
+    window.addEventListener('focus', handleFocusSync);
+    document.addEventListener('visibilitychange', handleFocusSync);
+    return () => {
+      window.removeEventListener('focus', handleFocusSync);
+      document.removeEventListener('visibilitychange', handleFocusSync);
+    };
+  }, [id, refreshAll]);
+
+  // Lightweight polling while contract is actively in approval review
+  const isInReview =
+    contract?.status === 'PROCUREMENT_REVIEW' ||
+    contract?.status === 'LEGAL_FINANCE_REVIEW';
+
+  useEffect(() => {
+    if (!id || !isInReview) return;
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void refreshAll().catch(() => {
+          // Keep existing view intact on transient network blips
+        });
+      }
+    }, 15_000);
+
+    return () => window.clearInterval(timer);
+  }, [id, isInReview, refreshAll]);
+
   const handleDocumentsChange = useCallback((docs: ContractDocument[]) => {
     setDocuments(docs);
   }, []);
 
   const handleSubmitted = useCallback(async () => {
-    await refreshAll();
     setSubmitBanner('Contract submitted for approval. Assigned to Procurement Review.');
+    try {
+      await refreshAll();
+    } catch {
+      setSyncError(
+        'Contract was submitted, but the latest status could not be refreshed automatically. Reload to see updated details.',
+      );
+    }
+  }, [refreshAll]);
+
+  const handleConflictRefresh = useCallback(async () => {
+    try {
+      await refreshAll();
+    } catch {
+      // Error message from SubmitButton already explains the conflict
+    }
   }, [refreshAll]);
 
   if (loading) {
@@ -127,6 +184,12 @@ export function ContractDetailPage() {
         </div>
       )}
 
+      {syncError && (
+        <div className="notice" role="alert">
+          {syncError}
+        </div>
+      )}
+
       <div className="card stack" style={{ padding: 'var(--space-5)', gap: 'var(--space-3)' }}>
         <div className="row wrap">
           <div className="row" style={{ gap: 'var(--space-3)' }}>
@@ -141,6 +204,7 @@ export function ContractDetailPage() {
               contract={contract}
               hasCurrentDocument={hasCurrentDocument}
               onSubmitted={handleSubmitted}
+              onConflictRefresh={handleConflictRefresh}
             />
             {canEditDraft && (
               <Link to={`/contracts/${contract.id}/edit`} className="btn btn-secondary">

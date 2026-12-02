@@ -8,12 +8,14 @@ interface SubmitButtonProps {
   contract: ContractDetail;
   hasCurrentDocument: boolean;
   onSubmitted: () => Promise<void> | void;
+  onConflictRefresh?: () => Promise<void> | void;
 }
 
 export function SubmitButton({
   contract,
   hasCurrentDocument,
   onSubmitted,
+  onConflictRefresh,
 }: SubmitButtonProps) {
   const { user } = useAuth();
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -56,6 +58,9 @@ export function SubmitButton({
       setConfirmOpen(false);
       if (err instanceof ApiError) {
         setError(err.message);
+        if (err.status === 409 && onConflictRefresh) {
+          await onConflictRefresh();
+        }
       } else {
         setError('Unable to submit contract for approval.');
       }
