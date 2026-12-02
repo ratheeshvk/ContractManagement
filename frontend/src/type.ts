@@ -153,6 +153,24 @@ export interface ContractSummary {
   updated_at: string;
 }
 
+export interface Dashboard {
+  unread_notifications: number;
+  counts_by_status: Record<ContractStatus, number>;
+  my_pending: PendingApproval[];
+  recent_contracts: ContractSummary[];
+}
+
+export interface Notification {
+  id: string;
+  type: 'STEP_ASSIGNED' | 'STEP_APPROVED' | 'STEP_REJECTED' | 'READY_TO_EXECUTE';
+  contract_id: string | null;
+  contract_number: string | null;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  read_at: string | null;
+}
+
 export interface ContractDetail {
   id: string;
   contract_number: string;

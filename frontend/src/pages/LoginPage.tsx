@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, SESSION_EXPIRED_KEY } from '../api';
-import { homeFor, ROLE_LABEL, SEEDED_USERS } from '../auth/roles';
+import { ROLE_LABEL, SEEDED_USERS } from '../auth/roles';
 import { useAuth } from '../auth/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
 
@@ -27,15 +27,15 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   if (loading) return null;
-  if (user && !busy) return <Navigate to={next ?? homeFor(user.role)} replace />;
+  if (user && !busy) return <Navigate to={next ?? '/'} replace />;
 
   async function go(address: string, onError: (message: string) => void) {
     setBusy(true);
     setEmailError(null);
     setCardError(null);
     try {
-      const signedIn = await signIn(address);
-      navigate(next ?? homeFor(signedIn.role), { replace: true });
+      await signIn(address);
+      navigate(next ?? '/', { replace: true });
     } catch (err) {
       onError(messageOf(err));
       setBusy(false);

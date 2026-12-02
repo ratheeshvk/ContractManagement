@@ -1,22 +1,17 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { RequireAuth, RequireRole } from './auth/RequireRole';
-import { homeFor, REVIEWER_ROLES } from './auth/roles';
-import { useAuth } from './auth/useAuth';
+import { REVIEWER_ROLES } from './auth/roles';
 import { AppShell } from './layout/AppShell';
 import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AuditLogPage } from './pages/AuditLogPage';
 import { ContractDetailPage } from './pages/ContractDetailPage';
 import { ContractFormPage } from './pages/ContractFormPage';
+import { DashboardPage } from './pages/DashboardPage';
 import { ContractsPage } from './pages/ContractsPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { ThemePreview } from './pages/ThemePreview';
 import WireframesPage from './wireframes/WireframesPage';
-
-function HomeRedirect() {
-  const { user } = useAuth();
-  return user ? <Navigate to={homeFor(user.role)} replace /> : null;
-}
 
 export function AppRoutes() {
   return (
@@ -26,7 +21,7 @@ export function AppRoutes() {
 
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
-          <Route index element={<HomeRedirect />} />
+          <Route index element={<DashboardPage />} />
           <Route path="contracts" element={<ContractsPage />} />
           <Route element={<RequireRole roles={['REQUESTER']} />}>
             <Route path="contracts/new" element={<ContractFormPage />} />

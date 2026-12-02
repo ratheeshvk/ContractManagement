@@ -9,10 +9,12 @@ import type {
   ContractInput,
   ContractListQuery,
   ContractSummary,
+  Dashboard,
   DecisionResult,
   DownloadedFile,
   HealthStatus,
   LoginResponse,
+  Notification,
   PendingApproval,
   Supplier,
   Tracker,
@@ -226,6 +228,22 @@ export function executeContract(id: string): Promise<Contract> {
 
 export function listPendingApprovals(): Promise<PendingApproval[]> {
   return request<PendingApproval[]>('/api/approvals/pending');
+}
+
+export function getDashboard(): Promise<Dashboard> {
+  return request<Dashboard>('/api/dashboard');
+}
+
+export function listNotifications(unread?: boolean): Promise<Notification[]> {
+  return request<Notification[]>(`/api/notifications${query({ unread })}`);
+}
+
+export function markNotificationRead(id: string): Promise<Notification> {
+  return request<Notification>(`/api/notifications/${id}/read`, { method: 'POST' });
+}
+
+export function markAllNotificationsRead(): Promise<{ updated: number }> {
+  return request<{ updated: number }>('/api/notifications/read-all', { method: 'POST' });
 }
 
 // ---- audit (US-11) ----

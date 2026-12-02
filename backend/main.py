@@ -7,10 +7,12 @@ import service
 from audit_trail.router import router as audit_router
 from auth.router import router as auth_router
 from contracts.router import router as contracts_router
+from dashboard.router import router as dashboard_router
 from deps import get_current_user
 from documents.router import router as documents_router
 from errors import install_error_handlers
 from models import HealthStatus
+from notifications.router import router as notifications_router
 from tracker.router import router as tracker_router
 from workflow.router import router as workflow_router
 
@@ -39,6 +41,8 @@ app.include_router(auth_router)
 # Every feature router goes here so no /api route can be reached without a valid token.
 for protected in (
     contracts_router,
+    dashboard_router,
+    notifications_router,
     tracker_router,
     audit_router,
     documents_router,

@@ -41,7 +41,11 @@ export function mockFetch(routes: Record<string, Handler>) {
 /** Signs the given user in: stores a token and answers GET /api/me with them. */
 export function signedInAs(role: Role, extra: Record<string, Handler> = {}) {
   sessionStorage.setItem('clm-token', `token-${role}`);
-  return mockFetch({ 'GET /api/me': () => jsonResponse(USERS[role]), ...extra });
+  return mockFetch({
+    'GET /api/me': () => jsonResponse(USERS[role]),
+    'GET /api/notifications': () => jsonResponse([]),
+    ...extra,
+  });
 }
 
 function LocationProbe() {

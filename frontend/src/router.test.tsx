@@ -34,15 +34,13 @@ describe('routing inside the shell', () => {
     expect(await screen.findByRole('heading', { name: 'Audit log' })).toBeInTheDocument();
   });
 
-  it.each([
-    ['REQUESTER', '/contracts'],
-    ['PROCUREMENT', '/approvals'],
-    ['AUDITOR', '/audit'],
-  ] as const)('/ sends a %s to %s', async (role, home) => {
+  it.each(['REQUESTER', 'PROCUREMENT', 'LEGAL', 'FINANCE', 'AUDITOR'] as const)(
+    '/ shows the dashboard for %s', async (role) => {
     signedInAs(role);
     renderApp('/');
 
-    await waitFor(() => expect(location()).toBe(home));
+    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(location()).toBe('/');
   });
 
   it('/login renders without the shell', async () => {
@@ -98,11 +96,11 @@ describe('route guards', () => {
 
 describe('role-aware navigation', () => {
   it.each([
-    ['REQUESTER', 'Arun Kumar · Requester', ['Contracts']],
-    ['PROCUREMENT', 'Dana Lee · Procurement', ['Contracts', 'My approvals']],
-    ['LEGAL', 'Ravi Kumar · Legal', ['Contracts', 'My approvals']],
-    ['FINANCE', 'Maria Chen · Finance', ['Contracts', 'My approvals']],
-    ['AUDITOR', 'Sam Wilson · Auditor', ['Contracts', 'Audit log']],
+    ['REQUESTER', 'Arun Kumar · Requester', ['Dashboard', 'Contracts']],
+    ['PROCUREMENT', 'Dana Lee · Procurement', ['Dashboard', 'Contracts', 'My approvals']],
+    ['LEGAL', 'Ravi Kumar · Legal', ['Dashboard', 'Contracts', 'My approvals']],
+    ['FINANCE', 'Maria Chen · Finance', ['Dashboard', 'Contracts', 'My approvals']],
+    ['AUDITOR', 'Sam Wilson · Auditor', ['Dashboard', 'Contracts', 'Audit log']],
   ] as const)('%s sees their name, role and only their nav items', async (role, chip, items) => {
     signedInAs(role);
     renderApp('/contracts');
