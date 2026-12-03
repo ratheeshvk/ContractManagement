@@ -1,134 +1,138 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import * as api from '../api';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
-import { StatusPill } from '../components/StatusPill';
+import { Banner } from '../components/Banner';
+import { ActionBar } from '../components/contract/ActionBar';
+import { ContractHeader } from '../components/contract/ContractHeader';
+import { DetailsTab } from '../components/contract/DetailsTab';
 import { DocumentsTab } from '../components/contract/DocumentsTab';
 import { SubmitButton } from '../components/contract/SubmitButton';
+import { TrackerTab } from '../components/contract/TrackerTab';
+import { canEdit } from '../permissions';
 import type { ContractDetail, ContractDocument, Tracker } from '../type';
+import { formatDate, STEP_LABEL } from '../utils/format';
+
+type TabKey = 'tracker' | 'details' | 'documents';
+
+const TAB_KEYS: TabKey[] = ['tracker', 'details', 'documents'];
+
+async function fetchContract(id: string) {
+  const [contract, tracker, documents] = await Promise.all([
+    api.getContract(id),
+    api.getTracker(id).catch(() => null),
+    api.listDocuments(id).catch(() => null),
+  ]);
+  return { contract, tracker, documents };
+}
 
 export function ContractDetailPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const actionBarRef = useRef<HTMLDivElement>(null);
 
   const [contract, setContract] = useState<ContractDetail | null>(null);
   const [tracker, setTracker] = useState<Tracker | null>(null);
-  const [documents, setDocuments] = useState<ContractDocument[]>([]);
+  const [documents, setDocuments] = useState<ContractDocument[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState('');
   const [syncError, setSyncError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const [submitBanner, setSubmitBanner] = useState('');
 
-  const refreshAll = useCallback(async () => {
+  const requestedTab = params.get('tab');
+  const tab: TabKey = TAB_KEYS.find((t) => t === requestedTab) ?? 'tracker';
+
+  const refresh = useCallback(async () => {
     if (!id) return;
-    const [contractData, trackerData] = await Promise.all([
-      api.getContract(id),
-      api.getTracker(id).catch(() => null),
-    ]);
-    setContract(contractData);
-    setTracker(trackerData);
+    const data = await fetchContract(id);
+    setContract(data.contract);
+    setTracker(data.tracker);
+    if (data.documents) setDocuments(data.documents);
     setSyncError('');
   }, [id]);
 
-  // Initial load
   useEffect(() => {
     if (!id) return;
     let active = true;
 
-    async function load() {
+    async function load(contractId: string) {
       setLoading(true);
       setNotFound(false);
       setError('');
-      setSyncError('');
+      setConflict(false);
       try {
-        const [contractData, trackerData] = await Promise.all([
-          api.getContract(id!),
-          api.getTracker(id!).catch(() => null),
-        ]);
+        const data = await fetchContract(contractId);
         if (!active) return;
-        setContract(contractData);
-        setTracker(trackerData);
+        setContract(data.contract);
+        setTracker(data.tracker);
+        setDocuments(data.documents);
       } catch (err) {
         if (!active) return;
-        if (err instanceof ApiError && err.status === 404) {
-          setNotFound(true);
-        } else {
-          setError(err instanceof Error ? err.message : 'Unable to load contract.');
-        }
+        if (err instanceof ApiError && err.status === 404) setNotFound(true);
+        else setError(err instanceof Error ? err.message : 'Unable to load contract.');
       } finally {
         if (active) setLoading(false);
       }
     }
 
-    void load();
+    void load(id);
     return () => {
       active = false;
     };
   }, [id]);
 
-  // Revalidate when tab regains focus or visibility
   useEffect(() => {
     if (!id) return;
-
     function handleFocusSync() {
-      if (document.visibilityState === 'visible') {
-        void refreshAll().catch(() => {
-          // Silent on background focus sync; user can still interact normally
-        });
-      }
+      if (document.visibilityState === 'visible') void refresh().catch(() => {});
     }
-
     window.addEventListener('focus', handleFocusSync);
     document.addEventListener('visibilitychange', handleFocusSync);
     return () => {
       window.removeEventListener('focus', handleFocusSync);
       document.removeEventListener('visibilitychange', handleFocusSync);
     };
-  }, [id, refreshAll]);
+  }, [id, refresh]);
 
-  // Lightweight polling while contract is actively in approval review
-  const isInReview =
-    contract?.status === 'PROCUREMENT_REVIEW' ||
-    contract?.status === 'LEGAL_FINANCE_REVIEW';
+  const isInReview = contract?.status === 'PROCUREMENT_REVIEW' || contract?.status === 'LEGAL_FINANCE_REVIEW';
 
   useEffect(() => {
     if (!id || !isInReview) return;
-
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void refreshAll().catch(() => {
-          // Keep existing view intact on transient network blips
-        });
-      }
+      if (document.visibilityState === 'visible') void refresh().catch(() => {});
     }, 15_000);
-
     return () => window.clearInterval(timer);
-  }, [id, isInReview, refreshAll]);
+  }, [id, isInReview, refresh]);
 
-  const handleDocumentsChange = useCallback((docs: ContractDocument[]) => {
-    setDocuments(docs);
-  }, []);
+  const cameFromApprovals = (location.state as { from?: string } | null)?.from === '/approvals';
+  const loaded = !loading && contract !== null;
+  useEffect(() => {
+    if (!loaded || !cameFromApprovals || !actionBarRef.current) return;
+    actionBarRef.current.scrollIntoView?.({ block: 'center' });
+    actionBarRef.current.focus();
+  }, [loaded, cameFromApprovals]);
+
+  const handleDocumentsChange = useCallback((docs: ContractDocument[]) => setDocuments(docs), []);
 
   const handleSubmitted = useCallback(async () => {
     setSubmitBanner('Contract submitted for approval. Assigned to Procurement Review.');
     try {
-      await refreshAll();
+      await refresh();
     } catch {
       setSyncError(
         'Contract was submitted, but the latest status could not be refreshed automatically. Reload to see updated details.',
       );
     }
-  }, [refreshAll]);
+  }, [refresh]);
 
-  const handleConflictRefresh = useCallback(async () => {
-    try {
-      await refreshAll();
-    } catch {
-      // Error message from SubmitButton already explains the conflict
-    }
-  }, [refreshAll]);
+  const refreshQuietly = useCallback(async () => {
+    await refresh().catch(() => {});
+  }, [refresh]);
 
   if (loading) {
     return (
@@ -141,11 +145,11 @@ export function ContractDetailPage() {
     );
   }
 
-  if (notFound || !contract) {
+  if (notFound || !contract || !user) {
     return (
       <div className="page">
         <div className="card stack" style={{ padding: 'var(--space-6)', gap: 'var(--space-3)' }}>
-          <h2>Contract not found or you don&apos;t have access</h2>
+          <h1>Contract not found or you don&apos;t have access</h1>
           <p className="muted">
             {error || 'The contract may not exist or your role does not have permission to view it.'}
           </p>
@@ -159,85 +163,102 @@ export function ContractDetailPage() {
     );
   }
 
-  const canEditDraft =
-    user?.role === 'REQUESTER' &&
-    contract.owner.id === user.id &&
-    contract.status === 'DRAFT';
+  const hasCurrentDocument = (documents ?? []).some((doc) => doc.is_current);
+  const ownerActions = canEdit(user, contract) ? (
+    <>
+      <SubmitButton
+        contract={contract}
+        hasCurrentDocument={hasCurrentDocument}
+        onSubmitted={handleSubmitted}
+        onConflictRefresh={refreshQuietly}
+      />
+      <Link to={`/contracts/${contract.id}/edit`} className="btn btn-secondary">
+        Edit
+      </Link>
+    </>
+  ) : null;
 
-  const hasCurrentDocument = documents.some((doc) => doc.is_current);
-  const holderLabels = tracker?.with?.map((h) => h.role) ?? [];
+  const rejection = contract.status === 'REJECTED' ? tracker?.approvals.find((a) => a.decision === 'REJECTED') : undefined;
+
+  const tabs: { key: TabKey; label: string; panel: ReactNode }[] = [
+    { key: 'tracker', label: 'Tracker', panel: <TrackerTab status={contract.status} tracker={tracker} /> },
+    { key: 'details', label: 'Details', panel: <DetailsTab contract={contract} /> },
+    {
+      key: 'documents',
+      label: documents ? `Documents (${documents.length})` : 'Documents',
+      panel: <DocumentsTab contract={contract} onDocumentsChange={handleDocumentsChange} />,
+    },
+  ];
+  const activeTab = tabs.find((t) => t.key === tab) ?? tabs[0];
 
   return (
     <div className="page" style={{ gap: 'var(--space-4)' }}>
-      {submitBanner && (
-        <div
-          role="status"
-          style={{
-            padding: 'var(--space-3) var(--space-4)',
-            borderRadius: 'var(--radius-sm)',
-            background: 'var(--status-approved-bg)',
-            color: 'var(--status-approved-fg)',
-            fontSize: 'var(--text-sm)',
+      {submitBanner && <Banner tone="info">{submitBanner}</Banner>}
+      {syncError && <Banner tone="warning">{syncError}</Banner>}
+      {conflict && (
+        <Banner
+          tone="warning"
+          action={{
+            label: 'Refresh',
+            onClick: () => {
+              setConflict(false);
+              void refreshQuietly();
+            },
           }}
         >
-          {submitBanner}
-        </div>
+          This contract changed since you opened it.
+        </Banner>
       )}
 
-      {syncError && (
-        <div className="notice" role="alert">
-          {syncError}
-        </div>
-      )}
-
-      <div className="card stack" style={{ padding: 'var(--space-5)', gap: 'var(--space-3)' }}>
-        <div className="row wrap">
-          <div className="row" style={{ gap: 'var(--space-3)' }}>
-            <h1>
-              {contract.contract_number} &middot; {contract.title}
-            </h1>
-            <StatusPill status={contract.status} />
-          </div>
-          <div className="spacer" />
-          <div className="row wrap" style={{ gap: 'var(--space-2)' }}>
-            <SubmitButton
-              contract={contract}
-              hasCurrentDocument={hasCurrentDocument}
-              onSubmitted={handleSubmitted}
-              onConflictRefresh={handleConflictRefresh}
-            />
-            {canEditDraft && (
-              <Link to={`/contracts/${contract.id}/edit`} className="btn btn-secondary">
-                Edit Draft
-              </Link>
-            )}
-            <Link to="/contracts" className="btn btn-ghost">
-              All Contracts
-            </Link>
-          </div>
-        </div>
-
-        <div className="row wrap" style={{ justifyContent: 'space-between' }}>
-          <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-            {contract.contract_kind} &middot; {contract.supplier.name} &middot;{' '}
-            <span className="num">
-              ${Number(contract.value_usd).toLocaleString(undefined, { minimumFractionDigits: 2 })}
-            </span>{' '}
-            &middot; Owner: {contract.owner.name} &middot; Round {contract.round}
-          </p>
-
-          {holderLabels.length > 0 && (
-            <span className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              With: <strong>{holderLabels.join(', ')}</strong>
-              {tracker?.waiting_days != null ? ` · waiting ${tracker.waiting_days} d` : ''}
-            </span>
-          )}
-        </div>
+      <div className="card stack" style={{ padding: 'var(--space-6)', gap: 'var(--space-4)' }}>
+        <ContractHeader contract={contract} />
+        <ActionBar
+          ref={actionBarRef}
+          user={user}
+          contract={contract}
+          tracker={tracker}
+          ownerActions={ownerActions}
+          refresh={refresh}
+          onConflict={() => setConflict(true)}
+        />
       </div>
 
-      <section aria-label="Contract Documents">
-        <DocumentsTab contract={contract} onDocumentsChange={handleDocumentsChange} />
-      </section>
+      {rejection && (
+        <Banner tone="danger">
+          <strong>
+            Rejected by {STEP_LABEL[rejection.step]}
+            {rejection.by ? ` (${rejection.by})` : ''}
+            {rejection.at ? ` on ${formatDate(rejection.at)}` : ''}
+          </strong>
+          {rejection.comment && <div>{rejection.comment}</div>}
+        </Banner>
+      )}
+
+      <div className="card" style={{ padding: 'var(--space-4) var(--space-6) var(--space-6)' }}>
+        <div className="tabs" role="tablist" aria-label="Contract sections">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              role="tab"
+              id={`tab-${t.key}`}
+              aria-selected={t.key === activeTab.key}
+              aria-controls={`panel-${t.key}`}
+              className={`tab${t.key === activeTab.key ? ' active' : ''}`}
+              onClick={() => {
+                const next = new URLSearchParams(params);
+                next.set('tab', t.key);
+                setParams(next, { replace: true });
+              }}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id={`panel-${activeTab.key}`} aria-labelledby={`tab-${activeTab.key}`} className="tab-panel">
+          {activeTab.panel}
+        </div>
+      </div>
     </div>
   );
 }
