@@ -80,6 +80,8 @@
   --danger-text: #b42318;
   --focus-ring: 0 0 0 3px rgb(14 129 116 / 0.35);
   --shadow-card: 0 1px 2px rgb(15 30 51 / 0.05), 0 1px 3px rgb(15 30 51 / 0.08);
+  --shadow-raised: 0 8px 24px rgb(15 30 51 / 0.18);
+  --overlay: rgb(15 30 51 / 0.45);
 
   --status-draft-bg: var(--slate-100);
   --status-draft-fg: var(--slate-600);
@@ -128,6 +130,8 @@
   --danger-text: #fca5a5;
   --focus-ring: 0 0 0 3px rgb(45 187 168 / 0.4);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.5);
+  --overlay: rgb(0 0 0 / 0.6);
 
   --status-draft-bg: rgb(148 161 178 / 0.16);
   --status-draft-fg: var(--slate-300);

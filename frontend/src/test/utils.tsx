@@ -2,6 +2,7 @@ import { render } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { AuthProvider } from '../auth/AuthProvider';
+import { ToastProvider } from '../components/Toast';
 import { AppRoutes } from '../router';
 import type { Role, User } from '../type';
 
@@ -57,8 +58,10 @@ export function renderApp(path: string) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
-        <AppRoutes />
-        <LocationProbe />
+        <ToastProvider>
+          <AppRoutes />
+          <LocationProbe />
+        </ToastProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
