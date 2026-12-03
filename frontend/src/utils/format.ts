@@ -1,4 +1,13 @@
-import type { ApprovalStepName, ContractKind } from '../type';
+import type { ApprovalStepName, ContractKind, ContractStatus } from '../type';
+
+export const STATUS_SHORT: Record<ContractStatus, string> = {
+  DRAFT: 'Draft',
+  PROCUREMENT_REVIEW: 'Proc. review',
+  LEGAL_FINANCE_REVIEW: 'L&F review',
+  APPROVED: 'Approved',
+  ACTIVE: 'Active',
+  REJECTED: 'Rejected',
+};
 
 /** "84000.00" → "$84,000"; cents are kept only when present ("$1,250.50"). */
 export function formatUsd(value: string | number): string {

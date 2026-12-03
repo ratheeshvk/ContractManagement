@@ -5,18 +5,17 @@ import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
 import { Banner } from '../components/Banner';
 import { ActionBar } from '../components/contract/ActionBar';
+import { AuditTrailTab } from '../components/contract/AuditTrailTab';
 import { ContractHeader } from '../components/contract/ContractHeader';
 import { DetailsTab } from '../components/contract/DetailsTab';
 import { DocumentsTab } from '../components/contract/DocumentsTab';
 import { SubmitButton } from '../components/contract/SubmitButton';
 import { TrackerTab } from '../components/contract/TrackerTab';
-import { canEdit } from '../permissions';
+import { canEdit, canSeeAudit } from '../permissions';
 import type { ContractDetail, ContractDocument, Tracker } from '../type';
 import { formatDate, STEP_LABEL } from '../utils/format';
 
-type TabKey = 'tracker' | 'details' | 'documents';
-
-const TAB_KEYS: TabKey[] = ['tracker', 'details', 'documents'];
+type TabKey = 'tracker' | 'details' | 'documents' | 'audit';
 
 async function fetchContract(id: string) {
   const [contract, tracker, documents] = await Promise.all([
@@ -45,7 +44,6 @@ export function ContractDetailPage() {
   const [submitBanner, setSubmitBanner] = useState('');
 
   const requestedTab = params.get('tab');
-  const tab: TabKey = TAB_KEYS.find((t) => t === requestedTab) ?? 'tracker';
 
   const refresh = useCallback(async () => {
     if (!id) return;
@@ -189,7 +187,10 @@ export function ContractDetailPage() {
       panel: <DocumentsTab contract={contract} onDocumentsChange={handleDocumentsChange} />,
     },
   ];
-  const activeTab = tabs.find((t) => t.key === tab) ?? tabs[0];
+  if (canSeeAudit(user, contract)) {
+    tabs.push({ key: 'audit', label: 'Audit trail', panel: <AuditTrailTab contractId={contract.id} /> });
+  }
+  const activeTab = tabs.find((t) => t.key === requestedTab) ?? tabs[0];
 
   return (
     <div className="page" style={{ gap: 'var(--space-4)' }}>
