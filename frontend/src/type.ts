@@ -116,6 +116,13 @@ export interface DecisionResult {
   status: ContractStatus;
 }
 
+export interface TransitionResult {
+  id: string;
+  contract_number: string;
+  status: ContractStatus;
+  round: number;
+}
+
 // ---- tracker (backend/tracker/models.py) ----
 
 export interface ParentSummary {
