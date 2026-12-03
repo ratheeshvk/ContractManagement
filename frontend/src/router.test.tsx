@@ -1,17 +1,45 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { errorResponse, mockFetch, renderApp, signedInAs } from './test/utils';
+import { errorResponse, jsonResponse, mockFetch, renderApp, signedInAs, USERS } from './test/utils';
+import type { ContractDetail } from './type';
 
 const location = () => screen.getByTestId('location').textContent;
 
+const draft: ContractDetail = {
+  id: 'abc-123',
+  contract_number: 'NS-1001',
+  contract_kind: 'STANDALONE',
+  status: 'DRAFT',
+  round: 0,
+  title: 'Cloud hosting MSA',
+  contract_type: 'Services',
+  supplier: { id: 's1', name: 'Acme Cloud' },
+  owner: { id: USERS.REQUESTER.id, name: USERS.REQUESTER.name },
+  parent: null,
+  value_usd: '250000.00',
+  value_ceiling_usd: null,
+  start_date: '2026-12-01',
+  end_date: '2027-11-30',
+  notice_days: 30,
+  auto_renew: false,
+  executed_at: null,
+  created_at: '2026-11-20T09:00:00Z',
+  updated_at: '2026-11-20T09:00:00Z',
+};
+
 describe('routing inside the shell', () => {
   it.each([
-    ['/contracts', 'Contracts'],
-    ['/contracts/abc-123', 'Contract'],
-    ['/contracts/new', 'New contract'],
-    ['/contracts/abc-123/edit', 'Edit contract'],
+    ['/contracts', /^Contracts$/],
+    ['/contracts/abc-123', /NS-1001/],
+    ['/contracts/new', /New Contract Request/],
+    ['/contracts/abc-123/edit', /Edit Draft NS-1001/],
   ])('%s renders its page inside the shell', async (path, heading) => {
-    signedInAs('REQUESTER');
+    signedInAs('REQUESTER', {
+      'GET /api/contracts': () => jsonResponse([]),
+      'GET /api/contracts/abc-123': () => jsonResponse(draft),
+      'GET /api/contracts/abc-123/documents': () => jsonResponse([]),
+      'GET /api/suppliers': () => jsonResponse([draft.supplier]),
+    });
     renderApp(path);
 
     expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
