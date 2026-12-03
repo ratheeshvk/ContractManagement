@@ -7,11 +7,12 @@ import { Banner } from '../components/Banner';
 import { ActionBar } from '../components/contract/ActionBar';
 import { AuditTrailTab } from '../components/contract/AuditTrailTab';
 import { ContractHeader } from '../components/contract/ContractHeader';
+import { DeleteDraftButton } from '../components/contract/DeleteDraftButton';
 import { DetailsTab } from '../components/contract/DetailsTab';
 import { DocumentsTab } from '../components/contract/DocumentsTab';
 import { SubmitButton } from '../components/contract/SubmitButton';
 import { TrackerTab } from '../components/contract/TrackerTab';
-import { canEdit, canSeeAudit } from '../permissions';
+import { canDelete, canEdit, canSeeAudit } from '../permissions';
 import type { ContractDetail, ContractDocument, Tracker } from '../type';
 import { formatDate, STEP_LABEL } from '../utils/format';
 
@@ -107,7 +108,8 @@ export function ContractDetailPage() {
     return () => window.clearInterval(timer);
   }, [id, isInReview, refresh]);
 
-  const cameFromApprovals = (location.state as { from?: string } | null)?.from === '/approvals';
+  const navState = location.state as { from?: string; notice?: string } | null;
+  const cameFromApprovals = navState?.from === '/approvals';
   const loaded = !loading && contract !== null;
   useEffect(() => {
     if (!loaded || !cameFromApprovals || !actionBarRef.current) return;
@@ -173,6 +175,10 @@ export function ContractDetailPage() {
       <Link to={`/contracts/${contract.id}/edit`} className="btn btn-secondary">
         Edit
       </Link>
+      <Link to="?tab=documents" className="btn btn-secondary">
+        Upload…
+      </Link>
+      {canDelete(user, contract) && <DeleteDraftButton contract={contract} />}
     </>
   ) : null;
 
@@ -194,6 +200,7 @@ export function ContractDetailPage() {
 
   return (
     <div className="page" style={{ gap: 'var(--space-4)' }}>
+      {navState?.notice && <Banner tone="info">{navState.notice}</Banner>}
       {submitBanner && <Banner tone="info">{submitBanner}</Banner>}
       {syncError && <Banner tone="warning">{syncError}</Banner>}
       {conflict && (
