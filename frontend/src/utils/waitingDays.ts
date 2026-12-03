@@ -7,3 +7,10 @@ export function daysWaiting(createdAt: string): number {
   }
   return Math.max(0, Math.floor((Date.now() - createdAtMs) / DAY_IN_MS));
 }
+
+/** 3–6 days is amber, 7 or more is red (UX design section 5). */
+export function waitingClass(days: number): string | undefined {
+  if (days >= 7) return 'waiting-red';
+  if (days >= 3) return 'waiting-amber';
+  return undefined;
+}
