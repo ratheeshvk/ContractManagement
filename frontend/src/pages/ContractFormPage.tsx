@@ -1,8 +1,11 @@
-import { useEffect, useState, type ChangeEvent, type SubmitEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FocusEvent, type MouseEvent, type SubmitEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as api from '../api';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
+import { ConfirmDialog } from '../components/ConfirmDialog';
+import { useToast } from '../components/useToast';
+import { canEdit } from '../permissions';
 import type { ContractDetail, ContractInput, Supplier } from '../type';
 
 interface FormState {
@@ -36,8 +39,12 @@ export function ContractFormPage() {
   const isEdit = Boolean(id);
   const navigate = useNavigate();
   const { user } = useAuth();
+  const toast = useToast();
 
   const [form, setForm] = useState<FormState>(INITIAL_STATE);
+  const [savedForm, setSavedForm] = useState<FormState>(INITIAL_STATE);
+  const [confirmLeave, setConfirmLeave] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [existing, setExisting] = useState<ContractDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -60,8 +67,12 @@ export function ContractFormPage() {
         if (id) {
           const contract = await api.getContract(id);
           if (!active) return;
+          if (user && !canEdit(user, contract)) {
+            navigate(`/contracts/${id}`, { replace: true, state: { notice: 'Only the owner can edit a Draft.' } });
+            return;
+          }
           setExisting(contract);
-          setForm({
+          const loaded: FormState = {
             contract_kind: contract.contract_kind === 'MASTER' ? 'MASTER' : 'STANDALONE',
             supplier_id: contract.supplier.id,
             title: contract.title,
@@ -72,12 +83,13 @@ export function ContractFormPage() {
             end_date: contract.end_date,
             notice_days: String(contract.notice_days),
             auto_renew: contract.auto_renew,
-          });
+          };
+          setForm(loaded);
+          setSavedForm(loaded);
         } else {
-          setForm((prev) => ({
-            ...prev,
-            supplier_id: prev.supplier_id || supplierList[0]?.id || '',
-          }));
+          const blank = { ...INITIAL_STATE, supplier_id: supplierList[0]?.id || '' };
+          setForm(blank);
+          setSavedForm(blank);
         }
       } catch (err) {
         if (!active) return;
@@ -91,7 +103,38 @@ export function ContractFormPage() {
     return () => {
       active = false;
     };
-  }, [id]);
+  }, [id, user, navigate]);
+
+  const dirty = (Object.keys(form) as (keyof FormState)[]).some((key) => form[key] !== savedForm[key]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  const cancelTo = isEdit && id ? `/contracts/${id}` : '/contracts';
+
+  function handleCancel(e: MouseEvent) {
+    if (!dirty) return;
+    e.preventDefault();
+    setConfirmLeave(true);
+  }
+
+  function handleBlur(e: FocusEvent<HTMLFormElement>) {
+    const field = e.target as EventTarget;
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) return;
+    const { name } = field;
+    if (!name || !(name in form)) return;
+    const message = validateClient()[name];
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
+  }
 
   function handleChange(e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value, type } = e.target;
@@ -158,11 +201,16 @@ export function ContractFormPage() {
     };
 
     try {
-      const saved =
-        isEdit && id
-          ? await api.updateContract(id, payload)
-          : await api.createContract(payload);
-      navigate(`/contracts/${saved.id}`);
+      if (isEdit && id) {
+        const saved = await api.updateContract(id, payload);
+        toast.success('Changes saved');
+        navigate(`/contracts/${saved.id}`);
+      } else {
+        const saved = await api.createContract(payload);
+        navigate(`/contracts/${saved.id}?tab=documents`, {
+          state: { notice: 'Next: upload the contract document, then submit.' },
+        });
+      }
     } catch (err) {
       if (err instanceof ApiError) {
         setBannerError(err.message);
@@ -181,16 +229,15 @@ export function ContractFormPage() {
 
   async function handleDeleteDraft() {
     if (!id || !existing) return;
-    if (!window.confirm(`Delete draft ${existing.contract_number}? This cannot be undone.`)) {
-      return;
-    }
-
     setDeleting(true);
     setBannerError('');
     try {
       await api.deleteContract(id);
+      setConfirmDelete(false);
+      toast.success('Draft deleted');
       navigate('/contracts');
     } catch (err) {
+      setConfirmDelete(false);
       setBannerError(err instanceof Error ? err.message : 'Unable to delete draft');
       setDeleting(false);
     }
@@ -228,7 +275,7 @@ export function ContractFormPage() {
           </p>
         </div>
         <div className="spacer" />
-        <Link to={isEdit && id ? `/contracts/${id}` : '/contracts'} className="btn btn-secondary">
+        <Link to={cancelTo} className="btn btn-secondary" onClick={handleCancel}>
           Cancel
         </Link>
       </div>
@@ -247,6 +294,7 @@ export function ContractFormPage() {
 
       <form
         onSubmit={handleSubmit}
+        onBlur={handleBlur}
         className="card stack"
         style={{ padding: 'var(--space-6)', gap: 'var(--space-4)' }}
         noValidate
@@ -461,7 +509,7 @@ export function ContractFormPage() {
             {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Draft'}
           </button>
 
-          <Link to={isEdit && id ? `/contracts/${id}` : '/contracts'} className="btn btn-ghost">
+          <Link to={cancelTo} className="btn btn-ghost" onClick={handleCancel}>
             Cancel
           </Link>
 
@@ -471,14 +519,35 @@ export function ContractFormPage() {
             <button
               type="button"
               className="btn btn-danger"
-              onClick={handleDeleteDraft}
+              onClick={() => setConfirmDelete(true)}
               disabled={saving || deleting}
             >
-              {deleting ? 'Deleting...' : 'Delete Draft'}
+              Delete Draft
             </button>
           )}
         </div>
       </form>
+
+      <ConfirmDialog
+        open={confirmLeave}
+        title="Leave without saving?"
+        confirmLabel="Leave"
+        tone="danger"
+        onCancel={() => setConfirmLeave(false)}
+        onConfirm={() => navigate(cancelTo)}
+      >
+        <p>Your changes to this contract will be lost.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmDelete}
+        title={`Delete draft ${existing?.contract_number ?? ''}?`}
+        confirmLabel="Delete draft"
+        tone="danger"
+        onCancel={() => setConfirmDelete(false)}
+        onConfirm={handleDeleteDraft}
+      >
+        <p>The draft and its documents are removed. This cannot be undone.</p>
+      </ConfirmDialog>
     </div>
   );
 }

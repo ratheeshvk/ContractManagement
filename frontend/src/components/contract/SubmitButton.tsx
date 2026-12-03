@@ -130,8 +130,8 @@ export function SubmitButton({
           >
             <h2 id="submit-dialog-title">Submit {contract.contract_number} for approval?</h2>
             <p className="muted" style={{ fontSize: 'var(--text-sm)' }}>
-              Once submitted, this contract moves to <strong>Procurement Review</strong> and
-              cannot be edited until it is returned.
+              Once submitted you can&apos;t edit until it&apos;s returned. It moves to{' '}
+              <strong>Procurement Review</strong>.
             </p>
             <div className="row" style={{ justifyContent: 'flex-end', gap: 'var(--space-2)' }}>
               <button
