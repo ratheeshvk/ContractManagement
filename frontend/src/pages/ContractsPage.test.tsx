@@ -135,8 +135,59 @@ describe('Contracts list', () => {
     renderApp('/contracts');
 
     expect(within(await screen.findByRole('row', { name: /NS-1002/ })).getByText('Needs you')).toBeInTheDocument();
-    expect(within(screen.getByRole('row', { name: /NS-1004/ })).getByText('Needs you')).toBeInTheDocument();
+    expect(within(screen.getByRole('row', { name: /NS-1004/ })).getByRole('button', { name: 'Execute NS-1004' }))
+      .toBeInTheDocument();
     expect(within(screen.getByRole('row', { name: /NS-1003/ })).queryByText('Needs you')).not.toBeInTheDocument();
+  });
+
+  it('lets Procurement execute an approved contract from its row without opening it', async () => {
+    const user = userEvent.setup();
+    let executed = false;
+    const fetch = signedInAs('PROCUREMENT', {
+      'GET /api/contracts': () =>
+        jsonResponse([summary({ id: 'b', contract_number: 'NS-1004', status: executed ? 'ACTIVE' : 'APPROVED', with: [] })]),
+      'POST /api/contracts/b/execute': () => {
+        executed = true;
+        return jsonResponse({});
+      },
+    });
+    renderApp('/contracts');
+
+    await user.click(await screen.findByRole('button', { name: 'Execute NS-1004' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mark NS-1004 Executed?' });
+    expect(dialog).toHaveTextContent('The contract becomes Active from today.');
+    await user.click(within(dialog).getByRole('button', { name: 'Mark Executed' }));
+
+    expect(await screen.findByText('NS-1004 marked Executed')).toBeInTheDocument();
+    expect(await within(screen.getByRole('row', { name: /NS-1004/ })).findByText('Active')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Execute NS-1004' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/contracts$/);
+    expect(fetch.mock.calls.filter(([url]) => new URL(String(url)).pathname === '/api/contracts/b/execute'))
+      .toHaveLength(1);
+  });
+
+  it('does not open the row when the Execute dialog is cancelled', async () => {
+    const user = userEvent.setup();
+    signedInAs('PROCUREMENT', {
+      'GET /api/contracts': () => jsonResponse([summary({ id: 'b', contract_number: 'NS-1004', status: 'APPROVED', with: [] })]),
+    });
+    renderApp('/contracts');
+
+    await user.click(await screen.findByRole('button', { name: 'Execute NS-1004' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/contracts$/);
+  });
+
+  it('shows no Execute button to roles that cannot execute', async () => {
+    signedInAs('LEGAL', {
+      'GET /api/contracts': () => jsonResponse([summary({ id: 'b', contract_number: 'NS-1004', status: 'APPROVED', with: [] })]),
+    });
+    renderApp('/contracts');
+
+    await screen.findByRole('row', { name: /NS-1004/ });
+    expect(screen.queryByRole('button', { name: /Execute/ })).not.toBeInTheDocument();
   });
 
   it('does not tag a step assigned to another person with the same role', async () => {

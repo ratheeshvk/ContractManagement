@@ -85,6 +85,27 @@ describe('My approvals page', () => {
     expect(screen.getByText('NS-2002')).toBeInTheDocument();
   });
 
+  it('executes a ready contract from the queue after confirming', async () => {
+    let executed = false;
+    signedInAs('PROCUREMENT', {
+      'GET /api/approvals/pending': () => jsonResponse([]),
+      'GET /api/contracts': () => jsonResponse(executed ? [] : [approvedContract]),
+      'POST /api/contracts/contract-approved/execute': () => {
+        executed = true;
+        return jsonResponse({ ...approvedContract, status: 'ACTIVE' });
+      },
+    });
+    renderApp('/approvals');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Execute NS-2002' }));
+    const dialog = screen.getByRole('dialog', { name: 'Mark NS-2002 Executed?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark Executed' }));
+
+    expect(await screen.findByText('NS-2002 marked Executed')).toBeInTheDocument();
+    expect(await screen.findByText('No approved contracts are ready to execute.')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/approvals');
+  });
+
   it('shows an empty state and refreshes the queue when the window regains focus', async () => {
     let refreshed = false;
     signedInAs('FINANCE', {

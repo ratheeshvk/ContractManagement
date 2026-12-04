@@ -8,8 +8,9 @@ import { PageHeader } from '../components/PageHeader';
 import { Pager } from '../components/Pager';
 import { StatusPill } from '../components/StatusPill';
 import { WaitingDays } from '../components/WaitingDays';
+import { ExecuteButton } from '../components/contract/ExecuteButton';
 import { useContracts } from '../hooks/useContracts';
-import { needsYou } from '../permissions';
+import { canExecute, needsYou } from '../permissions';
 import { CONTRACT_STATUSES, type ContractKind, type ContractStatus, type ContractSummary } from '../type';
 import { firstName, formatUsd, KIND_LABEL, STEP_LABEL } from '../utils/format';
 
@@ -105,8 +106,13 @@ export function ContractsPage() {
     { key: 'owner', header: 'Owner', render: (c) => firstName(c.owner.name) },
     {
       key: 'needs',
-      header: <span className="visually-hidden">Needs you</span>,
-      render: (c) => (needsYou(user, c) ? <span className="tag-needs-you">Needs you</span> : null),
+      header: <span className="visually-hidden">Action</span>,
+      render: (c) =>
+        canExecute(user, c) ? (
+          <ExecuteButton contract={c} onExecuted={refresh} />
+        ) : needsYou(user, c) ? (
+          <span className="tag-needs-you">Needs you</span>
+        ) : null,
     },
   ];
 
