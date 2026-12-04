@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import * as api from '../api';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
+import { BackLink } from '../components/BackLink';
 import { Banner } from '../components/Banner';
 import { ActionBar } from '../components/contract/ActionBar';
 import { AuditTrailTab } from '../components/contract/AuditTrailTab';
@@ -47,10 +48,20 @@ export function ContractDetailPage() {
   const [submitBanner, setSubmitBanner] = useState('');
 
   const requestedTab = params.get('tab');
+  /** Polls, focus syncs and post-action reloads overlap; only the newest response may update state. */
+  const latestFetch = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!id) return;
-    const data = await fetchContract(id);
+    const fetchId = ++latestFetch.current;
+    let data: Awaited<ReturnType<typeof fetchContract>>;
+    try {
+      data = await fetchContract(id);
+    } catch (err) {
+      if (fetchId !== latestFetch.current) return;
+      throw err;
+    }
+    if (fetchId !== latestFetch.current) return;
     setContract(data.contract);
     setTracker(data.tracker);
     if (data.documents) setDocuments(data.documents);
@@ -62,18 +73,19 @@ export function ContractDetailPage() {
     let active = true;
 
     async function load(contractId: string) {
+      const fetchId = ++latestFetch.current;
       setLoading(true);
       setNotFound(false);
       setError('');
       setConflict(false);
       try {
         const data = await fetchContract(contractId);
-        if (!active) return;
+        if (!active || fetchId !== latestFetch.current) return;
         setContract(data.contract);
         setTracker(data.tracker);
         setDocuments(data.documents);
       } catch (err) {
-        if (!active) return;
+        if (!active || fetchId !== latestFetch.current) return;
         if (err instanceof ApiError && err.status === 404) setNotFound(true);
         else setError(err instanceof Error ? err.message : 'Unable to load contract.');
       } finally {
@@ -180,10 +192,10 @@ export function ContractDetailPage() {
         onSubmitted={handleSubmitted}
         onConflictRefresh={refreshQuietly}
       />
-      <Link to={`/contracts/${contract.id}/edit`} className="btn btn-secondary">
+      <Link to={`/contracts/${contract.id}/edit`} state={{ returnBack: true }} className="btn btn-secondary">
         Edit
       </Link>
-      <Link to="?tab=documents" className="btn btn-secondary">
+      <Link to="?tab=documents" replace className="btn btn-secondary">
         Upload…
       </Link>
       {canDelete(user, contract) && <DeleteDraftButton contract={contract} />}
@@ -208,6 +220,7 @@ export function ContractDetailPage() {
 
   return (
     <div className="page" style={{ gap: 'var(--space-4)' }}>
+      {!cameFromApprovals && <BackLink fallback="/contracts" />}
       <ReviewQueueNav contractId={contract.id} fromQueue={cameFromApprovals} />
       {navState?.notice && <Banner tone="info">{navState.notice}</Banner>}
       {submitBanner && <Banner tone="info">{submitBanner}</Banner>}
