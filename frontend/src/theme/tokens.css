@@ -36,15 +36,18 @@
   --text-lg: 16px;
   --text-xl: 20px;
   --text-2xl: 24px;
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
   --radius-full: 9999px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
+  --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --glass-blur: blur(18px) saturate(160%);
   --transition: 150ms ease;
 }
 
@@ -79,9 +82,19 @@
   --danger-hover: #912018;
   --danger-text: #b42318;
   --focus-ring: 0 0 0 3px rgb(14 129 116 / 0.35);
-  --shadow-card: 0 1px 2px rgb(15 30 51 / 0.05), 0 1px 3px rgb(15 30 51 / 0.08);
-  --shadow-raised: 0 8px 24px rgb(15 30 51 / 0.18);
-  --overlay: rgb(15 30 51 / 0.45);
+  --shadow-card: 0 1px 2px rgb(15 30 51 / 0.04), 0 8px 28px rgb(15 30 51 / 0.07);
+  --shadow-raised: 0 16px 40px rgb(15 30 51 / 0.2);
+  --overlay: rgb(15 30 51 / 0.35);
+
+  --bg-gradient:
+    radial-gradient(900px 520px at 8% -10%, rgb(45 187 168 / 0.16), transparent 60%),
+    radial-gradient(800px 520px at 100% 0%, rgb(96 140 250 / 0.14), transparent 60%),
+    radial-gradient(700px 500px at 50% 110%, rgb(167 139 250 / 0.1), transparent 60%);
+  --glass-bg: rgb(255 255 255 / 0.62);
+  --glass-bg-strong: rgb(255 255 255 / 0.86);
+  --glass-border: rgb(255 255 255 / 0.75);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.8);
+  --table-head-bg: rgb(237 241 245 / 0.55);
 
   --status-draft-bg: var(--slate-100);
   --status-draft-fg: var(--slate-600);
@@ -129,9 +142,19 @@
   --danger-hover: #ef4444;
   --danger-text: #fca5a5;
   --focus-ring: 0 0 0 3px rgb(45 187 168 / 0.4);
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.5);
-  --overlay: rgb(0 0 0 / 0.6);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.25), 0 10px 30px rgb(0 0 0 / 0.3);
+  --shadow-raised: 0 16px 40px rgb(0 0 0 / 0.55);
+  --overlay: rgb(0 0 0 / 0.55);
+
+  --bg-gradient:
+    radial-gradient(900px 520px at 8% -10%, rgb(45 187 168 / 0.18), transparent 60%),
+    radial-gradient(800px 520px at 100% 0%, rgb(96 140 250 / 0.14), transparent 60%),
+    radial-gradient(700px 500px at 50% 110%, rgb(167 139 250 / 0.1), transparent 60%);
+  --glass-bg: rgb(17 29 48 / 0.58);
+  --glass-bg-strong: rgb(17 29 48 / 0.9);
+  --glass-border: rgb(255 255 255 / 0.08);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  --table-head-bg: rgb(255 255 255 / 0.03);
 
   --status-draft-bg: rgb(148 161 178 / 0.16);
   --status-draft-fg: var(--slate-300);

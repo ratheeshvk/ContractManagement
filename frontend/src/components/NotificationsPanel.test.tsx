@@ -24,8 +24,23 @@ const dashboard = {
   recent_contracts: [],
 };
 
+async function openBell(name: string | RegExp = /Notifications/) {
+  await userEvent.click(await screen.findByRole('button', { name }));
+  return screen.findByRole('region', { name: 'Notifications' });
+}
+
 describe('Notifications', () => {
-  it('shows unread first and marks an item read before navigating to the contract', async () => {
+  it('shows the unread count on the bell and hides the badge when nothing is unread', async () => {
+    signedInAs('REQUESTER', {
+      'GET /api/dashboard': () => jsonResponse(dashboard),
+      'GET /api/notifications': () => jsonResponse([newerRead]),
+    });
+    renderApp('/');
+    const bell = await screen.findByRole('button', { name: 'Notifications, 0 unread' });
+    expect(bell).toHaveTextContent('');
+  });
+
+  it('lists unread first, styled as unread, and marks an item read before navigating', async () => {
     let rows = [newerRead, olderUnread];
     signedInAs('REQUESTER', {
       'GET /api/dashboard': () => jsonResponse(dashboard),
@@ -38,14 +53,45 @@ describe('Notifications', () => {
     });
     renderApp('/');
 
-    const panel = await screen.findByRole('region', { name: 'Notifications' });
-    const list = await within(panel).findByRole('list');
-    expect(within(list).getAllByRole('listitem')[0]).toHaveTextContent('Rejected: Missing clause');
-    expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toBeInTheDocument();
+    const panel = await openBell('Notifications, 1 unread');
+    expect(screen.getByRole('button', { name: 'Notifications, 1 unread' })).toHaveTextContent('1');
+    const items = within(await within(panel).findByRole('list')).getAllByRole('listitem');
+    expect(items[0]).toHaveTextContent('Rejected: Missing clause');
+    expect(items[0]).toHaveClass('is-unread');
+    expect(items[1]).toHaveClass('is-read');
 
-    await userEvent.click(within(panel).getByRole('button', { name: /Rejected: Missing clause/ }));
+    await userEvent.click(within(panel).getByRole('button', { name: /^Unread: Rejected: Missing clause/ }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/contracts/c1'));
     expect(screen.getByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Notifications' })).not.toBeInTheDocument();
+  });
+
+  it('marks a single item read without leaving the page', async () => {
+    signedInAs('REQUESTER', {
+      'GET /api/dashboard': () => jsonResponse(dashboard),
+      'GET /api/notifications': () => jsonResponse([olderUnread]),
+      'POST /api/notifications/n1/read': () => jsonResponse({ ...olderUnread, is_read: true }),
+    });
+    renderApp('/');
+
+    const panel = await openBell('Notifications, 1 unread');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Mark "Rejected: Missing clause" as read' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument());
+    expect(within(panel).getByRole('listitem')).toHaveClass('is-read');
+    expect(screen.getByTestId('location')).toHaveTextContent('/');
+  });
+
+  it('filters to unread only', async () => {
+    signedInAs('REQUESTER', {
+      'GET /api/dashboard': () => jsonResponse(dashboard),
+      'GET /api/notifications': () => jsonResponse([olderUnread, newerRead]),
+    });
+    renderApp('/');
+
+    const panel = await openBell('Notifications, 1 unread');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Unread (1)' }));
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(panel).queryByText('Approved')).not.toBeInTheDocument();
   });
 
   it('marks all read and refreshes the count', async () => {
@@ -60,9 +106,21 @@ describe('Notifications', () => {
     });
     renderApp('/');
 
-    const panel = await screen.findByRole('region', { name: 'Notifications' });
-    await userEvent.click(await within(panel).findByRole('button', { name: 'Mark all read' }));
+    const panel = await openBell('Notifications, 1 unread');
+    await userEvent.click(within(panel).getByRole('button', { name: 'Mark all read' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Notifications, 0 unread' })).toBeInTheDocument());
+  });
+
+  it('closes on Escape', async () => {
+    signedInAs('REQUESTER', {
+      'GET /api/dashboard': () => jsonResponse(dashboard),
+      'GET /api/notifications': () => jsonResponse([olderUnread]),
+    });
+    renderApp('/');
+
+    await openBell('Notifications, 1 unread');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('region', { name: 'Notifications' })).not.toBeInTheDocument();
   });
 
   it('does not navigate on a failed mark-read request and shows the error', async () => {
@@ -73,8 +131,8 @@ describe('Notifications', () => {
     });
     renderApp('/');
 
-    const panel = await screen.findByRole('region', { name: 'Notifications' });
-    await userEvent.click(await within(panel).findByRole('button', { name: /Rejected: Missing clause/ }));
+    const panel = await openBell('Notifications, 1 unread');
+    await userEvent.click(within(panel).getByRole('button', { name: /^Unread: Rejected: Missing clause/ }));
     expect(await within(panel).findByRole('alert')).toHaveTextContent('Please retry');
     expect(screen.getByTestId('location')).toHaveTextContent('/');
   });

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { errorResponse, jsonResponse, renderApp, signedInAs } from '../test/utils';
-import type { ContractSummary, Notification, PendingApproval } from '../type';
+import type { ContractSummary, Notification, PendingApproval, Role } from '../type';
 
 const pending: PendingApproval = {
   id: 'approval-1', contract_id: 'contract-1', contract_number: 'NS-2001',
@@ -41,13 +41,14 @@ describe('Dashboard', () => {
     });
     renderApp('/');
 
-    expect(await screen.findByText('2 unread notifications')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Draft.*3/i })).toHaveAttribute('href', '/contracts?status=DRAFT');
+    expect(await screen.findByRole('link', { name: /Draft.*3/i })).toHaveAttribute('href', '/contracts?status=DRAFT');
     const pendingSection = screen.getByRole('region', { name: 'My pending approvals' });
     expect(within(pendingSection).getByText(/LEGAL · 3 d/)).toBeInTheDocument();
     expect(within(pendingSection).getByRole('link', { name: /NS-2001/ }))
       .toHaveAttribute('href', '/contracts/contract-1');
     expect(screen.getByRole('link', { name: /NS-2002/ })).toHaveAttribute('href', '/contracts/contract-2');
+    expect(screen.getByRole('button', { name: 'Notifications, 2 unread' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Notifications' })).not.toBeInTheDocument();
   });
 
   it('shows empty states and never requests the reviewer queue for a requester', async () => {
@@ -64,6 +65,53 @@ describe('Dashboard', () => {
       .toBe(false);
   });
 
+  it.each([
+    ['REQUESTER', ['Draft', 'Rejected']],
+    ['PROCUREMENT', ['Procurement review', 'Approved']],
+    ['LEGAL', ['Legal & Finance review']],
+    ['FINANCE', ['Legal & Finance review']],
+    ['AUDITOR', ['Active', 'Rejected']],
+  ] as [Role, string[]][])('spotlights the statuses %s acts on', async (role, expected) => {
+    signedInAs(role, {
+      'GET /api/dashboard': () => jsonResponse({
+        ...dashboard,
+        counts_by_status: {
+          DRAFT: 1, PROCUREMENT_REVIEW: 1, LEGAL_FINANCE_REVIEW: 1, APPROVED: 1, ACTIVE: 1, REJECTED: 1,
+        },
+      }),
+      'GET /api/approvals/pending': () => jsonResponse([]),
+    });
+    renderApp('/');
+
+    const tiles = within(await screen.findByRole('region', { name: 'Contracts by status' })).getAllByRole('link');
+    const focused = tiles
+      .filter((tile) => tile.classList.contains('is-focus'))
+      .map((tile) => tile.querySelector('.dashboard-tile-label')?.firstChild?.textContent);
+    expect(focused.sort()).toEqual([...expected].sort());
+    for (const tile of tiles.filter((t) => t.classList.contains('is-focus'))) {
+      expect(tile).toHaveTextContent('Your focus');
+    }
+  });
+
+  it('does not spotlight a focus status with nothing in it', async () => {
+    signedInAs('PROCUREMENT', {
+      'GET /api/dashboard': () => jsonResponse({
+        ...dashboard, counts_by_status: { ...dashboard.counts_by_status, APPROVED: 0, PROCUREMENT_REVIEW: 2 },
+      }),
+      'GET /api/approvals/pending': () => jsonResponse([]),
+    });
+    renderApp('/');
+
+    const review = await screen.findByRole('link', { name: /Procurement review/ });
+    expect(review).toHaveClass('is-focus');
+    expect(review).toHaveTextContent('Awaiting your review');
+    const approved = screen.getByRole('link', { name: /^Approved/ });
+    expect(approved).not.toHaveClass('is-focus');
+    expect(approved).toHaveClass('is-clear');
+    expect(approved).not.toHaveTextContent('Your focus');
+    expect(approved).toHaveTextContent('All clear');
+  });
+
   it('shows an error and allows retry', async () => {
     let failed = true;
     signedInAs('REQUESTER', {
@@ -77,6 +125,6 @@ describe('Dashboard', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
     failed = false;
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('2 unread notifications')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Draft.*3/i })).toBeInTheDocument();
   });
 });
