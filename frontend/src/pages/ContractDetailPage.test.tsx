@@ -221,6 +221,41 @@ describe('Contract detail: action bar', () => {
     expect(actionBar()).toHaveTextContent('You approved on 29 Nov 2026.');
   });
 
+  it('ignores a background refresh that started before the approval and finished after it', async () => {
+    const user = userEvent.setup();
+    const pendingTracker = tracker();
+    let releaseStale: (() => void) | undefined;
+    let trackerCalls = 0;
+    const { state } = setup({
+      role: 'LEGAL',
+      routes: {
+        'GET /api/contracts/c-1003/tracker': () => {
+          trackerCalls += 1;
+          if (trackerCalls !== 2) return jsonResponse(state.track);
+          return new Promise<Response>((resolve) => {
+            releaseStale = () => resolve(jsonResponse(pendingTracker));
+          });
+        },
+        'POST /api/contracts/c-1003/approve': () => {
+          state.track = tracker({ with: [], approvals: state.track.approvals.map((a) => (a.step === 'LEGAL' ? { ...a, decision: 'APPROVED' as const, by: 'Ravi Kumar', at: '2026-11-29T11:20:00Z' } : a)) });
+          return jsonResponse({ contract_id: 'c-1003', status: 'LEGAL_FINANCE_REVIEW' });
+        },
+      },
+    });
+    renderApp('/contracts/c-1003');
+
+    await user.click(await screen.findByRole('button', { name: 'Approve Legal step' }));
+    window.dispatchEvent(new Event('focus'));
+    await waitFor(() => expect(releaseStale).toBeDefined());
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approve Legal step' }));
+    await waitFor(() => expect(actionBar()).toHaveTextContent('You approved on 29 Nov 2026.'));
+
+    releaseStale!();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(actionBar()).toHaveTextContent('You approved on 29 Nov 2026.');
+    expect(within(actionBar()).queryByRole('button', { name: 'Approve Legal step' })).not.toBeInTheDocument();
+  });
+
   it('keeps Reject disabled until a reason is typed, then sends the comment', async () => {
     const user = userEvent.setup();
     let body: unknown;

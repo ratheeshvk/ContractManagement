@@ -47,10 +47,20 @@ export function ContractDetailPage() {
   const [submitBanner, setSubmitBanner] = useState('');
 
   const requestedTab = params.get('tab');
+  /** Polls, focus syncs and post-action reloads overlap; only the newest response may update state. */
+  const latestFetch = useRef(0);
 
   const refresh = useCallback(async () => {
     if (!id) return;
-    const data = await fetchContract(id);
+    const fetchId = ++latestFetch.current;
+    let data: Awaited<ReturnType<typeof fetchContract>>;
+    try {
+      data = await fetchContract(id);
+    } catch (err) {
+      if (fetchId !== latestFetch.current) return;
+      throw err;
+    }
+    if (fetchId !== latestFetch.current) return;
     setContract(data.contract);
     setTracker(data.tracker);
     if (data.documents) setDocuments(data.documents);
@@ -62,18 +72,19 @@ export function ContractDetailPage() {
     let active = true;
 
     async function load(contractId: string) {
+      const fetchId = ++latestFetch.current;
       setLoading(true);
       setNotFound(false);
       setError('');
       setConflict(false);
       try {
         const data = await fetchContract(contractId);
-        if (!active) return;
+        if (!active || fetchId !== latestFetch.current) return;
         setContract(data.contract);
         setTracker(data.tracker);
         setDocuments(data.documents);
       } catch (err) {
-        if (!active) return;
+        if (!active || fetchId !== latestFetch.current) return;
         if (err instanceof ApiError && err.status === 404) setNotFound(true);
         else setError(err instanceof Error ? err.message : 'Unable to load contract.');
       } finally {

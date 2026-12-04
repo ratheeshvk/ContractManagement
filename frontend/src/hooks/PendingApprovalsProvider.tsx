@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { listPendingApprovals } from '../api';
 import { REVIEWER_ROLES } from '../auth/roles';
@@ -12,20 +12,27 @@ export function PendingApprovalsProvider({ children }: { children: ReactNode }) 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** Route changes, focus and post-decision reloads overlap; only the newest response may update state. */
+  const latestFetch = useRef(0);
+
   const refresh = useCallback(async () => {
     if (!user || !REVIEWER_ROLES.includes(user.role)) return;
+    const fetchId = ++latestFetch.current;
     setLoading(true);
     try {
-      setPending(await listPendingApprovals());
+      const result = await listPendingApprovals();
+      if (fetchId !== latestFetch.current) return;
+      setPending(result);
       setError(null);
     } catch (requestError) {
+      if (fetchId !== latestFetch.current) return;
       setError(
         requestError instanceof Error
           ? requestError.message
           : 'Could not refresh the approvals count.',
       );
     } finally {
-      setLoading(false);
+      if (fetchId === latestFetch.current) setLoading(false);
     }
   }, [user]);
 
