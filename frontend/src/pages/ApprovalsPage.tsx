@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { listContracts, listPendingApprovals } from '../api';
+import { Link, useNavigate } from 'react-router-dom';
+import { listContracts } from '../api';
 import { useAuth } from '../auth/useAuth';
-import type { ContractSummary, PendingApproval } from '../type';
+import { usePendingApprovals } from '../hooks/usePendingApprovals';
+import { WaitingDays } from '../components/WaitingDays';
+import type { ContractSummary } from '../type';
 import { daysWaiting } from '../utils/waitingDays';
 
 function errorMessage(error: unknown): string {
@@ -11,38 +13,36 @@ function errorMessage(error: unknown): string {
 
 export function ApprovalsPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const role = user?.role;
-  const [pending, setPending] = useState<PendingApproval[] | null>(null);
+  const { pending, loading, error, refresh } = usePendingApprovals();
   const [readyToExecute, setReadyToExecute] = useState<ContractSummary[] | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [readyError, setReadyError] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
+  const refreshReady = useCallback(async () => {
+    if (role !== 'PROCUREMENT') return;
     try {
-      const [pendingItems, approvedContracts] = await Promise.all([
-        listPendingApprovals(),
-        role === 'PROCUREMENT'
-          ? listContracts({ status: 'APPROVED' })
-          : Promise.resolve([]),
-      ]);
-      setError(null);
-      setPending(pendingItems);
-      setReadyToExecute(approvedContracts);
+      setReadyToExecute(await listContracts({ status: 'APPROVED' }));
+      setReadyError(null);
     } catch (requestError) {
-      setError(errorMessage(requestError));
-    } finally {
-      setLoading(false);
+      setReadyError(errorMessage(requestError));
     }
   }, [role]);
 
   useEffect(() => {
-    const refreshAfterRender = () => {
-      void Promise.resolve().then(refresh);
-    };
-    refreshAfterRender();
-    window.addEventListener('focus', refreshAfterRender);
-    return () => window.removeEventListener('focus', refreshAfterRender);
-  }, [refresh]);
+    void Promise.resolve().then(refreshReady);
+    window.addEventListener('focus', refreshReady);
+    return () => window.removeEventListener('focus', refreshReady);
+  }, [refreshReady]);
+
+  function retry() {
+    void refresh();
+    void refreshReady();
+  }
+
+  function openContract(contractId: string) {
+    navigate(`/contracts/${contractId}`, { state: { from: '/approvals' } });
+  }
 
   return (
     <section className="page" aria-labelledby="approvals-heading">
@@ -54,10 +54,14 @@ export function ApprovalsPage() {
         {pending !== null && <span className="muted">{pending.length} pending</span>}
       </header>
 
-      {error && (
+      {(error || readyError) && (
         <div className="error-panel" role="alert">
-          <p>Could not load your approvals: {error}</p>
-          <button type="button" className="btn btn-secondary" onClick={() => void refresh()}>
+          <p>
+            {error && <>Could not load your approvals: {error}</>}
+            {error && readyError && ' '}
+            {readyError && <>Could not load approved contracts: {readyError}</>}
+          </p>
+          <button type="button" className="btn btn-secondary" onClick={retry}>
             Retry
           </button>
         </div>
@@ -85,9 +89,23 @@ export function ApprovalsPage() {
                 {pending.map((item) => {
                   const waiting = daysWaiting(item.created_at);
                   return (
-                    <tr key={item.id}>
+                    <tr
+                      key={item.id}
+                      className="row-clickable"
+                      tabIndex={0}
+                      onClick={() => openContract(item.contract_id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' && event.target === event.currentTarget) {
+                          openContract(item.contract_id);
+                        }
+                      }}
+                    >
                       <td>
-                        <Link to={`/contracts/${item.contract_id}`} state={{ from: '/approvals' }}>
+                        <Link
+                          to={`/contracts/${item.contract_id}`}
+                          state={{ from: '/approvals' }}
+                          onClick={(event) => event.stopPropagation()}
+                        >
                           {item.contract_number}
                         </Link>
                       </td>
@@ -95,9 +113,7 @@ export function ApprovalsPage() {
                       <td>{item.supplier_name}</td>
                       <td>{item.step}</td>
                       <td className="num">{item.round}</td>
-                      <td className={waiting >= 7 ? 'waiting-warn num' : 'num'}>
-                        {waiting} d
-                      </td>
+                      <td><WaitingDays days={waiting} /></td>
                     </tr>
                   );
                 })}
