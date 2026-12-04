@@ -18,6 +18,7 @@ import type {
   PendingApproval,
   Supplier,
   Tracker,
+  TransitionResult,
   User,
 } from './type';
 
@@ -228,6 +229,10 @@ export function approveContract(id: string): Promise<DecisionResult> {
 
 export function rejectContract(id: string, comment: string): Promise<DecisionResult> {
   return request<DecisionResult>(`/api/contracts/${id}/reject`, json('POST', { comment }));
+}
+
+export function reviseContract(id: string): Promise<TransitionResult> {
+  return request<TransitionResult>(`/api/contracts/${id}/revise`, { method: 'POST' });
 }
 
 export function executeContract(id: string): Promise<Contract> {

@@ -3,6 +3,7 @@ import * as api from '../../api';
 import { ApiError } from '../../api';
 import { useAuth } from '../../auth/useAuth';
 import type { AccessRole, ContractDetail, ContractDocument } from '../../type';
+import { useToast } from '../useToast';
 
 interface DocumentsTabProps {
   contract: ContractDetail;
@@ -37,6 +38,7 @@ function formatDateTime(iso: string): string {
 
 export function DocumentsTab({ contract, onDocumentsChange }: DocumentsTabProps) {
   const { user } = useAuth();
+  const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [documents, setDocuments] = useState<ContractDocument[]>([]);
@@ -140,6 +142,7 @@ export function DocumentsTab({ contract, onDocumentsChange }: DocumentsTabProps)
       setAccessRole('ALL');
       if (fileInputRef.current) fileInputRef.current.value = '';
       setUploadSuccess(`Uploaded ${created.file_name} as v${created.version} (Current).`);
+      toast.success(`v${created.version} uploaded`);
     } catch (err) {
       if (err instanceof ApiError) {
         setUploadError(err.message);
@@ -287,7 +290,11 @@ export function DocumentsTab({ contract, onDocumentsChange }: DocumentsTabProps)
           </div>
         ) : documents.length === 0 ? (
           <div style={{ padding: 'var(--space-6)', textAlign: 'center' }}>
-            <p className="muted">No documents uploaded for this contract yet.</p>
+            <p className="muted">
+              {canUpload
+                ? 'No documents yet. Upload the contract document before submitting.'
+                : 'No documents uploaded for this contract yet.'}
+            </p>
           </div>
         ) : (
           <table className="table">
