@@ -1,11 +1,28 @@
 import { useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { getDashboard } from '../api';
+import { useAuth } from '../auth/useAuth';
 import { StatusPill } from '../components/StatusPill';
-import { NotificationsPanel } from '../components/NotificationsPanel';
-import type { NotificationsState } from '../hooks/useNotifications';
-import { CONTRACT_STATUSES, type ContractStatus, type Dashboard } from '../type';
+import { CONTRACT_STATUSES, type ContractStatus, type Dashboard, type Role } from '../type';
 import { daysWaiting } from '../utils/waitingDays';
+
+/** The statuses each role acts on, with the reason shown on the spotlighted tile. */
+const FOCUS_BY_ROLE: Record<Role, Partial<Record<ContractStatus, string>>> = {
+  REQUESTER: { DRAFT: 'Finish and submit', REJECTED: 'Revise and resubmit' },
+  PROCUREMENT: { PROCUREMENT_REVIEW: 'Awaiting your review', APPROVED: 'Ready to execute' },
+  LEGAL: { LEGAL_FINANCE_REVIEW: 'Awaiting your review' },
+  FINANCE: { LEGAL_FINANCE_REVIEW: 'Awaiting your review' },
+  AUDITOR: { REJECTED: 'Check the decisions', ACTIVE: 'Contracts in force' },
+};
+
+const STATUS_TONE: Record<ContractStatus, string> = {
+  DRAFT: 'draft',
+  PROCUREMENT_REVIEW: 'procurement',
+  LEGAL_FINANCE_REVIEW: 'legalfin',
+  APPROVED: 'approved',
+  ACTIVE: 'active',
+  REJECTED: 'rejected',
+};
 
 const STATUS_LABELS: Record<ContractStatus, string> = {
   DRAFT: 'Draft',
@@ -17,7 +34,8 @@ const STATUS_LABELS: Record<ContractStatus, string> = {
 };
 
 export function DashboardPage() {
-  const notifications = useOutletContext<NotificationsState>();
+  const { user } = useAuth();
+  const focus = user ? FOCUS_BY_ROLE[user.role] : {};
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -42,9 +60,6 @@ export function DashboardPage() {
           <h1 id="dashboard-heading">Dashboard</h1>
           <p className="muted">Your work at a glance.</p>
         </div>
-        {notifications.unreadCount !== null && (
-          <p className="notice">{notifications.unreadCount} unread notifications</p>
-        )}
       </header>
 
       {error && (
@@ -59,16 +74,31 @@ export function DashboardPage() {
 
       {dashboard && (
         <>
-          <NotificationsPanel notifications={notifications} />
           <section aria-labelledby="status-heading">
             <h2 id="status-heading">Contracts by status</h2>
             <div className="dashboard-tiles">
-              {CONTRACT_STATUSES.map((status) => (
-                <Link key={status} className="card dashboard-tile" to={`/contracts?status=${status}`}>
-                  <span>{STATUS_LABELS[status]}</span>
-                  <strong className="num">{dashboard.counts_by_status[status]}</strong>
-                </Link>
-              ))}
+              {CONTRACT_STATUSES.map((status) => {
+                const hint = focus[status];
+                const count = dashboard.counts_by_status[status];
+                const spotlight = Boolean(hint) && count > 0;
+                const clear = Boolean(hint) && count === 0;
+                const state = spotlight ? ' is-focus' : clear ? ' is-clear' : '';
+                return (
+                  <Link
+                    key={status}
+                    className={`card dashboard-tile tone-${STATUS_TONE[status]}${state}`}
+                    to={`/contracts?status=${status}`}
+                  >
+                    <span className="dashboard-tile-label">
+                      {STATUS_LABELS[status]}
+                      {spotlight && <span className="dashboard-tile-tag">Your focus</span>}
+                    </span>
+                    <strong className="num">{count}</strong>
+                    {spotlight && <span className="dashboard-tile-hint">{hint}</span>}
+                    {clear && <span className="dashboard-tile-clear">✓ All clear</span>}
+                  </Link>
+                );
+              })}
             </div>
           </section>
 
