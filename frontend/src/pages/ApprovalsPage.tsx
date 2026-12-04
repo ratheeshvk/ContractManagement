@@ -4,7 +4,9 @@ import { listContracts } from '../api';
 import { useAuth } from '../auth/useAuth';
 import { usePendingApprovals } from '../hooks/usePendingApprovals';
 import { WaitingDays } from '../components/WaitingDays';
+import { ExecuteButton } from '../components/contract/ExecuteButton';
 import type { ContractSummary } from '../type';
+import { formatUsd } from '../utils/format';
 import { daysWaiting } from '../utils/waitingDays';
 
 function errorMessage(error: unknown): string {
@@ -136,7 +138,8 @@ export function ApprovalsPage() {
                     <th scope="col">Number</th>
                     <th scope="col">Title</th>
                     <th scope="col">Supplier</th>
-                    <th scope="col">Value</th>
+                    <th scope="col" className="align-right">Value</th>
+                    <th scope="col"><span className="visually-hidden">Action</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -149,7 +152,10 @@ export function ApprovalsPage() {
                       </td>
                       <td>{contract.title}</td>
                       <td>{contract.supplier}</td>
-                      <td className="num">${Number(contract.value_usd).toLocaleString()}</td>
+                      <td className="num align-right">{formatUsd(contract.value_usd)}</td>
+                      <td className="align-right">
+                        <ExecuteButton contract={contract} onExecuted={() => void refreshReady()} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
