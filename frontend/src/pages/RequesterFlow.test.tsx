@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { jsonResponse, renderApp, signedInAs, USERS } from '../test/utils';
+import { errorResponse, jsonResponse, renderApp, signedInAs, USERS } from '../test/utils';
 import type { ContractDetail, ContractDocument, Tracker } from '../type';
 
 const OWNER = { id: USERS.REQUESTER.id, name: USERS.REQUESTER.name };
@@ -72,6 +72,14 @@ function detailRoutes(contract: ContractDetail, docs: ContractDocument[] = []) {
 const callsTo = (fetch: ReturnType<typeof signedInAs>, method: string, path: string) =>
   fetch.mock.calls.filter(([url, init]) => (init?.method ?? 'GET') === method && new URL(String(url)).pathname === path);
 
+async function fillValidForm(user: ReturnType<typeof userEvent.setup>) {
+  await screen.findByRole('heading', { name: 'New Contract Request' });
+  await user.type(screen.getByLabelText('Contract Title *'), 'Cloud hosting MSA');
+  await user.type(screen.getByLabelText('Contract Value (USD) *'), '250000');
+  await user.type(screen.getByLabelText('Start Date *'), '2026-12-01');
+  await user.type(screen.getByLabelText('End Date *'), '2027-11-30');
+}
+
 describe('Contract form', () => {
   it('opens a new Standalone form with suppliers and shows the ceiling only for Master', async () => {
     const user = userEvent.setup();
@@ -133,6 +141,122 @@ describe('Contract form', () => {
       supplier_id: 's1',
       title: 'Cloud hosting MSA',
     });
+  });
+
+  it('keeps Save Draft as the primary action and Submit as secondary', async () => {
+    signedInAs('REQUESTER', { 'GET /api/suppliers': () => jsonResponse(SUPPLIERS) });
+    renderApp('/contracts/new');
+
+    expect(await screen.findByRole('button', { name: 'Save Draft' })).toHaveClass('btn-primary');
+    expect(screen.getByRole('button', { name: 'Submit for approval' })).toHaveClass('btn-secondary');
+  });
+
+  it('asks for a document before submitting and sends nothing', async () => {
+    const user = userEvent.setup();
+    const fetch = signedInAs('REQUESTER', { 'GET /api/suppliers': () => jsonResponse(SUPPLIERS) });
+    renderApp('/contracts/new');
+    await fillValidForm(user);
+
+    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
+
+    expect(screen.getByText('Choose the contract document to submit')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(callsTo(fetch, 'POST', '/api/contracts')).toHaveLength(0);
+  });
+
+  it('creates, uploads and submits from one screen after confirming', async () => {
+    const user = userEvent.setup();
+    let sent = new FormData();
+    const fetch = signedInAs('REQUESTER', {
+      'GET /api/suppliers': () => jsonResponse(SUPPLIERS),
+      'POST /api/contracts': () => jsonResponse(draft(), 201),
+      'POST /api/contracts/c-1001/documents': (_url, init) => {
+        sent = init.body as FormData;
+        return jsonResponse(doc(), 201);
+      },
+      'POST /api/contracts/c-1001/submit': () => jsonResponse(draft({ status: 'PROCUREMENT_REVIEW', round: 1 })),
+      ...detailRoutes(draft({ status: 'PROCUREMENT_REVIEW', round: 1 }), [doc()]),
+    });
+    renderApp('/contracts/new');
+    await fillValidForm(user);
+    await user.upload(screen.getByLabelText(/^Document/), new File(['%PDF'], 'acme-msa.pdf', { type: 'application/pdf' }));
+    await user.selectOptions(screen.getByLabelText('Visibility / Access'), 'FINANCE');
+
+    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
+    const dialog = screen.getByRole('dialog', { name: 'Submit for approval?' });
+    expect(dialog).toHaveTextContent('saved with acme-msa.pdf and sent to Procurement Review');
+    await user.click(within(dialog).getByRole('button', { name: 'Submit for approval' }));
+
+    expect(await screen.findByText('NS-1001 submitted for approval')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/contracts\/c-1001$/));
+    const writes = fetch.mock.calls
+      .filter(([, init]) => init?.method === 'POST')
+      .map(([url]) => new URL(String(url)).pathname);
+    expect(writes).toEqual(['/api/contracts', '/api/contracts/c-1001/documents', '/api/contracts/c-1001/submit']);
+    expect(sent.get('access_role')).toBe('FINANCE');
+  });
+
+  it('saves a draft with its document without submitting', async () => {
+    const user = userEvent.setup();
+    const fetch = signedInAs('REQUESTER', {
+      'GET /api/suppliers': () => jsonResponse(SUPPLIERS),
+      'POST /api/contracts': () => jsonResponse(draft(), 201),
+      'POST /api/contracts/c-1001/documents': () => jsonResponse(doc(), 201),
+      ...detailRoutes(draft(), [doc()]),
+    });
+    renderApp('/contracts/new');
+    await fillValidForm(user);
+    await user.upload(screen.getByLabelText(/^Document/), new File(['%PDF'], 'acme-msa.pdf', { type: 'application/pdf' }));
+
+    await user.click(screen.getByRole('button', { name: 'Save Draft' }));
+
+    expect(await screen.findByText('Draft saved with its document. Submit it when you’re ready.')).toBeInTheDocument();
+    expect(callsTo(fetch, 'POST', '/api/contracts/c-1001/documents')).toHaveLength(1);
+    expect(callsTo(fetch, 'POST', '/api/contracts/c-1001/submit')).toHaveLength(0);
+  });
+
+  it('lands on the saved draft when the upload fails, instead of creating it twice', async () => {
+    const user = userEvent.setup();
+    const fetch = signedInAs('REQUESTER', {
+      'GET /api/suppliers': () => jsonResponse(SUPPLIERS),
+      'POST /api/contracts': () => jsonResponse(draft(), 201),
+      'POST /api/contracts/c-1001/documents': () => errorResponse(413, 'TOO_LARGE', 'File too large'),
+      ...detailRoutes(draft()),
+    });
+    renderApp('/contracts/new');
+    await fillValidForm(user);
+    await user.upload(screen.getByLabelText(/^Document/), new File(['%PDF'], 'acme-msa.pdf', { type: 'application/pdf' }));
+
+    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Submit for approval' }));
+
+    expect(await screen.findByText(/NS-1001 is saved as a draft, but the document didn't upload \(File too large\)/))
+      .toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/contracts/c-1001?tab=documents');
+    expect(callsTo(fetch, 'POST', '/api/contracts')).toHaveLength(1);
+    expect(callsTo(fetch, 'POST', '/api/contracts/c-1001/submit')).toHaveLength(0);
+  });
+
+  it('submits an edited draft with its current document without re-uploading', async () => {
+    const user = userEvent.setup();
+    const fetch = signedInAs('REQUESTER', {
+      'GET /api/suppliers': () => jsonResponse(SUPPLIERS),
+      'PUT /api/contracts/c-1001': () => jsonResponse(draft()),
+      'POST /api/contracts/c-1001/submit': () => jsonResponse(draft({ status: 'PROCUREMENT_REVIEW', round: 1 })),
+      ...detailRoutes(draft(), [doc()]),
+    });
+    renderApp('/contracts/c-1001/edit');
+
+    expect(await screen.findByText('acme-msa.pdf')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Replace document/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Submit for approval' }));
+    const dialog = screen.getByRole('dialog', { name: 'Submit NS-1001 for approval?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Submit for approval' }));
+
+    expect(await screen.findByText('NS-1001 submitted for approval')).toBeInTheDocument();
+    expect(callsTo(fetch, 'PUT', '/api/contracts/c-1001')).toHaveLength(1);
+    expect(callsTo(fetch, 'POST', '/api/contracts/c-1001/documents')).toHaveLength(0);
+    expect(callsTo(fetch, 'POST', '/api/contracts/c-1001/submit')).toHaveLength(1);
   });
 
   it('edits a Draft with PUT and returns to the detail page with "Changes saved"', async () => {

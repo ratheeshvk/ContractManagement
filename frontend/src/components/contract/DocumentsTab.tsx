@@ -4,24 +4,11 @@ import { ApiError } from '../../api';
 import { useAuth } from '../../auth/useAuth';
 import type { AccessRole, ContractDetail, ContractDocument } from '../../type';
 import { useToast } from '../useToast';
+import { ACCESS_LABELS, DOCUMENT_ACCEPT, documentFileError, hasAllowedExtension } from './documentFile';
 
 interface DocumentsTabProps {
   contract: ContractDetail;
   onDocumentsChange?: (docs: ContractDocument[]) => void;
-}
-
-const ALLOWED_EXTENSIONS = ['.pdf', '.doc', '.docx'];
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
-
-const ACCESS_LABELS: Record<AccessRole, string> = {
-  ALL: 'All',
-  LEGAL: 'Legal only',
-  FINANCE: 'Finance only',
-};
-
-function hasAllowedExtension(fileName: string): boolean {
-  const lower = fileName.toLowerCase();
-  return ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext));
 }
 
 function formatDateTime(iso: string): string {
@@ -94,21 +81,10 @@ export function DocumentsTab({ contract, onDocumentsChange }: DocumentsTabProps)
       return;
     }
 
-    if (!hasAllowedExtension(file.name)) {
+    const error = documentFileError(file);
+    if (error) {
       setSelectedFile(null);
-      setFileError('Only PDF, DOC and DOCX files can be uploaded');
-      return;
-    }
-
-    if (file.size === 0) {
-      setSelectedFile(null);
-      setFileError('The file is empty');
-      return;
-    }
-
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      setSelectedFile(null);
-      setFileError('The file is larger than 10 MB');
+      setFileError(error);
       return;
     }
 
@@ -224,7 +200,7 @@ export function DocumentsTab({ contract, onDocumentsChange }: DocumentsTabProps)
                 ref={fileInputRef}
                 id="contract-doc-file"
                 type="file"
-                accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                accept={DOCUMENT_ACCEPT}
                 className="input"
                 style={{ paddingTop: 5 }}
                 onChange={handleFileChange}
