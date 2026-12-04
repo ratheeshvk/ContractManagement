@@ -10,8 +10,10 @@ import { ContractHeader } from '../components/contract/ContractHeader';
 import { DeleteDraftButton } from '../components/contract/DeleteDraftButton';
 import { DetailsTab } from '../components/contract/DetailsTab';
 import { DocumentsTab } from '../components/contract/DocumentsTab';
+import { ReviewQueueNav } from '../components/contract/ReviewQueueNav';
 import { SubmitButton } from '../components/contract/SubmitButton';
 import { TrackerTab } from '../components/contract/TrackerTab';
+import { usePendingApprovals } from '../hooks/usePendingApprovals';
 import { canDelete, canEdit, canSeeAudit } from '../permissions';
 import type { ContractDetail, ContractDocument, Tracker } from '../type';
 import { formatDate, STEP_LABEL } from '../utils/format';
@@ -117,6 +119,12 @@ export function ContractDetailPage() {
     actionBarRef.current.focus();
   }, [loaded, cameFromApprovals]);
 
+  const { refresh: refreshPending } = usePendingApprovals();
+  /** After a decision the contract leaves the reviewer's queue, so the queue is reloaded too. */
+  const refreshAfterAction = useCallback(async () => {
+    await Promise.all([refresh(), refreshPending()]);
+  }, [refresh, refreshPending]);
+
   const handleDocumentsChange = useCallback((docs: ContractDocument[]) => setDocuments(docs), []);
 
   const handleSubmitted = useCallback(async () => {
@@ -200,6 +208,7 @@ export function ContractDetailPage() {
 
   return (
     <div className="page" style={{ gap: 'var(--space-4)' }}>
+      <ReviewQueueNav contractId={contract.id} fromQueue={cameFromApprovals} />
       {navState?.notice && <Banner tone="info">{navState.notice}</Banner>}
       {submitBanner && <Banner tone="info">{submitBanner}</Banner>}
       {syncError && <Banner tone="warning">{syncError}</Banner>}
@@ -226,7 +235,7 @@ export function ContractDetailPage() {
           contract={contract}
           tracker={tracker}
           ownerActions={ownerActions}
-          refresh={refresh}
+          refresh={refreshAfterAction}
           onConflict={() => setConflict(true)}
         />
       </div>
