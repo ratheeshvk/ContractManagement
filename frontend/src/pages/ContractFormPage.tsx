@@ -4,9 +4,18 @@ import * as api from '../api';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { ACCESS_LABELS, DOCUMENT_ACCEPT, documentFileError } from '../components/contract/documentFile';
 import { useToast } from '../components/useToast';
 import { canEdit } from '../permissions';
-import type { ContractDetail, ContractInput, Supplier } from '../type';
+import type { AccessRole, Contract, ContractDetail, ContractDocument, ContractInput, Supplier } from '../type';
+
+type SaveMode = 'draft' | 'submit';
+
+const MISSING_DOCUMENT = 'Choose the contract document to submit';
+
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : 'unexpected error';
+}
 
 interface FormState {
   contract_kind: 'STANDALONE' | 'MASTER';
@@ -45,8 +54,13 @@ export function ContractFormPage() {
   const [savedForm, setSavedForm] = useState<FormState>(INITIAL_STATE);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [existing, setExisting] = useState<ContractDetail | null>(null);
+  const [currentDocument, setCurrentDocument] = useState<ContractDocument | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [accessRole, setAccessRole] = useState<AccessRole>('ALL');
+  const [fileError, setFileError] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -65,13 +79,17 @@ export function ContractFormPage() {
         setSuppliers(supplierList);
 
         if (id) {
-          const contract = await api.getContract(id);
+          const [contract, documents] = await Promise.all([
+            api.getContract(id),
+            api.listDocuments(id).catch(() => [] as ContractDocument[]),
+          ]);
           if (!active) return;
           if (user && !canEdit(user, contract)) {
             navigate(`/contracts/${id}`, { replace: true, state: { notice: 'Only the owner can edit a Draft.' } });
             return;
           }
           setExisting(contract);
+          setCurrentDocument(documents.find((d) => d.is_current) ?? null);
           const loaded: FormState = {
             contract_kind: contract.contract_kind === 'MASTER' ? 'MASTER' : 'STANDALONE',
             supplier_id: contract.supplier.id,
@@ -105,7 +123,8 @@ export function ContractFormPage() {
     };
   }, [id, user, navigate]);
 
-  const dirty = (Object.keys(form) as (keyof FormState)[]).some((key) => form[key] !== savedForm[key]);
+  const dirty =
+    file !== null || (Object.keys(form) as (keyof FormState)[]).some((key) => form[key] !== savedForm[key]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -175,17 +194,40 @@ export function ContractFormPage() {
     return errors;
   }
 
-  async function handleSubmit(e: SubmitEvent) {
-    e.preventDefault();
-    setBannerError('');
-    const clientErrors = validateClient();
-    if (Object.keys(clientErrors).length > 0) {
-      setFieldErrors(clientErrors);
-      return;
-    }
+  function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files?.[0] ?? null;
+    const error = picked ? documentFileError(picked) : null;
+    setFileError(error ?? '');
+    setFile(error ? null : picked);
+  }
 
+  /** Shows every problem in place. Submitting also needs a document: a newly chosen one or the current one. */
+  function checkBeforeSave(mode: SaveMode): boolean {
+    const clientErrors = validateClient();
+    setFieldErrors(clientErrors);
+    let docError = '';
+    if (mode === 'submit' && !file) docError = fileError || (currentDocument ? '' : MISSING_DOCUMENT);
+    if (docError) setFileError(docError);
+    return Object.keys(clientErrors).length === 0 && !docError;
+  }
+
+  function handleSubmit(e: SubmitEvent) {
+    e.preventDefault();
+    if (checkBeforeSave('draft')) void persist('draft');
+  }
+
+  function handleSubmitClick() {
+    if (checkBeforeSave('submit')) setConfirmSubmit(true);
+  }
+
+  /**
+   * Saves the contract, uploads the chosen document, then submits if asked. The calls aren't one
+   * transaction, so once the contract exists any later failure lands on it instead of retrying here,
+   * which would create a second contract.
+   */
+  async function persist(mode: SaveMode) {
+    setBannerError('');
     setSaving(true);
-    setFieldErrors({});
 
     const payload: ContractInput = {
       contract_kind: form.contract_kind,
@@ -200,18 +242,12 @@ export function ContractFormPage() {
       auto_renew: form.auto_renew,
     };
 
+    let saved: Contract;
     try {
-      if (isEdit && id) {
-        const saved = await api.updateContract(id, payload);
-        toast.success('Changes saved');
-        navigate(`/contracts/${saved.id}`);
-      } else {
-        const saved = await api.createContract(payload);
-        navigate(`/contracts/${saved.id}?tab=documents`, {
-          state: { notice: 'Next: upload the contract document, then submit.' },
-        });
-      }
+      saved = isEdit && id ? await api.updateContract(id, payload) : await api.createContract(payload);
     } catch (err) {
+      setConfirmSubmit(false);
+      setSaving(false);
       if (err instanceof ApiError) {
         setBannerError(err.message);
         if (err.fields?.length) {
@@ -222,8 +258,48 @@ export function ContractFormPage() {
       } else {
         setBannerError('Unable to save contract request');
       }
-    } finally {
-      setSaving(false);
+      return;
+    }
+
+    const detail = `/contracts/${saved.id}`;
+    const number = saved.contract_number;
+
+    if (file) {
+      try {
+        await api.uploadDocument(saved.id, file, accessRole);
+      } catch (err) {
+        navigate(`${detail}?tab=documents`, {
+          state: {
+            notice: `${number} is saved as a draft, but the document didn't upload (${messageOf(err)}). Upload it here, then submit.`,
+          },
+        });
+        return;
+      }
+    }
+
+    if (mode === 'submit') {
+      try {
+        await api.submitContract(saved.id);
+      } catch (err) {
+        navigate(detail, {
+          state: { notice: `${number} is saved as a draft, but it wasn't submitted (${messageOf(err)}).` },
+        });
+        return;
+      }
+      toast.success(`${number} submitted for approval`);
+      navigate(detail);
+      return;
+    }
+
+    if (isEdit) {
+      toast.success('Changes saved');
+      navigate(detail);
+    } else if (file) {
+      navigate(detail, { state: { notice: 'Draft saved with its document. Submit it when you’re ready.' } });
+    } else {
+      navigate(`${detail}?tab=documents`, {
+        state: { notice: 'Next: upload the contract document, then submit.' },
+      });
     }
   }
 
@@ -270,8 +346,8 @@ export function ContractFormPage() {
           <h1>{isEdit ? `Edit Draft ${existing?.contract_number ?? ''}` : 'New Contract Request'}</h1>
           <p className="muted">
             {isEdit
-              ? 'Update contract request details before submitting for review.'
-              : 'Create a new draft contract request. You can upload documents after saving.'}
+              ? 'Update the details or replace the document, then save or submit for review.'
+              : 'Fill in the details and attach the contract document. Save a draft to check it later, or submit it for approval.'}
           </p>
         </div>
         <div className="spacer" />
@@ -500,13 +576,75 @@ export function ContractFormPage() {
           <span>Auto-renew at end of term</span>
         </label>
 
+        <fieldset className="form-section" disabled={Boolean(readOnlyDraftReason)}>
+          <legend>Contract document</legend>
+          {currentDocument && (
+            <p className="muted">
+              Current: <strong>{currentDocument.file_name}</strong> (v{currentDocument.version},{' '}
+              {ACCESS_LABELS[currentDocument.access_role]}). Choose a file only to replace it.
+            </p>
+          )}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+              gap: 'var(--space-4)',
+            }}
+          >
+            <div className="field">
+              <label htmlFor="contract_document">
+                {currentDocument ? 'Replace document' : 'Document'} (PDF, DOC, DOCX · max 10 MB)
+              </label>
+              <input
+                id="contract_document"
+                type="file"
+                accept={DOCUMENT_ACCEPT}
+                className="input"
+                style={{ paddingTop: 5 }}
+                onChange={handleFileChange}
+                aria-invalid={Boolean(fileError)}
+                aria-describedby={fileError ? 'contract_document-error' : 'contract_document-hint'}
+              />
+              {fileError ? (
+                <span id="contract_document-error" className="field-error">{fileError}</span>
+              ) : (
+                <span id="contract_document-hint" className="subtle">
+                  Needed to submit. You can also save the draft now and attach it later.
+                </span>
+              )}
+            </div>
+            <div className="field">
+              <label htmlFor="contract_document_access">Visibility / Access</label>
+              <select
+                id="contract_document_access"
+                className="input"
+                value={accessRole}
+                onChange={(e) => setAccessRole(e.target.value as AccessRole)}
+              >
+                {(Object.keys(ACCESS_LABELS) as AccessRole[]).map((role) => (
+                  <option key={role} value={role}>{ACCESS_LABELS[role]}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
         <div className="action-bar row wrap">
           <button
             type="submit"
             className="btn btn-primary"
             disabled={saving || deleting || Boolean(readOnlyDraftReason)}
           >
-            {saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Draft'}
+            {saving && !confirmSubmit ? 'Saving...' : isEdit ? 'Save Changes' : 'Save Draft'}
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleSubmitClick}
+            disabled={saving || deleting || Boolean(readOnlyDraftReason)}
+          >
+            Submit for approval
           </button>
 
           <Link to={cancelTo} className="btn btn-ghost" onClick={handleCancel}>
@@ -537,6 +675,19 @@ export function ContractFormPage() {
         onConfirm={() => navigate(cancelTo)}
       >
         <p>Your changes to this contract will be lost.</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={confirmSubmit}
+        title={existing ? `Submit ${existing.contract_number} for approval?` : 'Submit for approval?'}
+        confirmLabel="Submit for approval"
+        onCancel={() => setConfirmSubmit(false)}
+        onConfirm={() => persist('submit')}
+      >
+        <p>
+          The contract is saved
+          {file ? <> with <strong>{file.name}</strong></> : currentDocument ? <> with <strong>{currentDocument.file_name}</strong></> : null}
+          {' '}and sent to <strong>Procurement Review</strong>. You can&apos;t edit it until it&apos;s returned.
+        </p>
       </ConfirmDialog>
       <ConfirmDialog
         open={confirmDelete}
