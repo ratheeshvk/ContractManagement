@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { renderApp, jsonResponse, signedInAs } from '../test/utils';
-import type { ContractSummary, PendingApproval, Role } from '../type';
+import type { ContractDetail, ContractSummary, PendingApproval, Role } from '../type';
 
 const pendingItem = (overrides: Partial<PendingApproval> = {}): PendingApproval => ({
   id: 'approval-1',
@@ -27,6 +27,28 @@ const approvedContract: ContractSummary = {
   value_usd: '60000.00',
   with: [],
   waiting_days: null,
+  updated_at: new Date().toISOString(),
+};
+
+const contractDetail: ContractDetail = {
+  id: 'contract-1',
+  contract_number: 'NS-2001',
+  contract_kind: 'STANDALONE',
+  status: 'LEGAL_FINANCE_REVIEW',
+  round: 1,
+  title: 'Cloud hosting agreement',
+  contract_type: 'Services',
+  supplier: { id: 'supplier-1', name: 'Acme Cloud' },
+  owner: { id: 'owner-1', name: 'Arun Kumar' },
+  parent: null,
+  value_usd: '250000.00',
+  value_ceiling_usd: null,
+  start_date: '2026-12-01',
+  end_date: '2027-11-30',
+  notice_days: 30,
+  auto_renew: false,
+  executed_at: null,
+  created_at: new Date().toISOString(),
   updated_at: new Date().toISOString(),
 };
 
@@ -79,6 +101,28 @@ describe('My approvals page', () => {
 
     expect(await screen.findByText("You're all caught up.")).toBeInTheDocument();
     expect(await screen.findByLabelText('0 pending approvals')).toBeInTheDocument();
+  });
+
+  it('focuses the contract action bar when opening an approval row', async () => {
+    signedInAs('LEGAL', {
+      'GET /api/approvals/pending': () => jsonResponse([pendingItem()]),
+      'GET /api/contracts/contract-1': () => jsonResponse(contractDetail),
+      'GET /api/contracts/contract-1/tracker': () => jsonResponse({
+        id: 'contract-1', contract_number: 'NS-2001', contract_kind: 'STANDALONE',
+        title: 'Cloud hosting agreement', status: 'LEGAL_FINANCE_REVIEW', round: 1,
+        with: [{ step: 'LEGAL', role: 'LEGAL', user: null }], waiting_days: 0,
+        approvals: [], history: [], parent: null,
+      }),
+      'GET /api/contracts/contract-1/documents': () => jsonResponse([]),
+    });
+    renderApp('/approvals');
+
+    fireEvent.click(await screen.findByRole('row', { name: /NS-2001/ }));
+
+    await screen.findByRole('heading', { name: /NS-2001/ });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Actions' }));
+    });
   });
 
   it.each(['REQUESTER', 'AUDITOR'] as Role[])(

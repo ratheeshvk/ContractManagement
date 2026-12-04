@@ -1,47 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { listPendingApprovals } from '../api';
-import { navFor, REVIEWER_ROLES, ROLE_LABEL } from '../auth/roles';
+import { navFor, ROLE_LABEL } from '../auth/roles';
 import { useAuth } from '../auth/useAuth';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { NotificationsPanel } from '../components/NotificationsPanel';
+import { PendingApprovalsProvider } from '../hooks/PendingApprovalsProvider';
+import { usePendingApprovals } from '../hooks/usePendingApprovals';
 import { useNotifications } from '../hooks/useNotifications';
 
 export function AppShell() {
+  const { user } = useAuth();
+  if (!user) return null;
+
+  return (
+    <PendingApprovalsProvider>
+      <AppShellContent />
+    </PendingApprovalsProvider>
+  );
+}
+
+function AppShellContent() {
   const { user, signOut } = useAuth();
   const location = useLocation();
   const notifications = useNotifications(user?.id, location.pathname);
+  const { pending, error: pendingCountError } = usePendingApprovals();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [pendingCount, setPendingCount] = useState<number | null>(null);
-  const [pendingCountError, setPendingCountError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!user || !REVIEWER_ROLES.includes(user.role)) return;
-
-    let active = true;
-    const refreshCount = async () => {
-      try {
-        const pending = await listPendingApprovals();
-        if (active) {
-          setPendingCount(pending.length);
-          setPendingCountError(null);
-        }
-      } catch (error) {
-        if (active) {
-          setPendingCountError(
-            error instanceof Error ? error.message : 'Could not refresh the approvals count.',
-          );
-        }
-      }
-    };
-
-    void refreshCount();
-    window.addEventListener('focus', refreshCount);
-    return () => {
-      active = false;
-      window.removeEventListener('focus', refreshCount);
-    };
-  }, [location.pathname, user]);
+  const pendingCount = pending?.length ?? null;
 
   if (!user) return null;
 
