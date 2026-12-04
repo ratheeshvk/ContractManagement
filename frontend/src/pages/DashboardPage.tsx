@@ -1,9 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getDashboard } from '../api';
 import { useAuth } from '../auth/useAuth';
+import { DataTable, type Column } from '../components/DataTable';
+import { EndingSoonTable } from '../components/EndingSoonTable';
 import { StatusPill } from '../components/StatusPill';
-import { CONTRACT_STATUSES, type ContractStatus, type Dashboard, type Role } from '../type';
+import {
+  CONTRACT_STATUSES, type ContractStatus, type ContractSummary, type Dashboard, type Role,
+} from '../type';
+import { formatDateTime, formatRelative } from '../utils/format';
 import { daysWaiting } from '../utils/waitingDays';
 
 /** The statuses each role acts on, with the reason shown on the spotlighted tile. */
@@ -33,8 +38,34 @@ const STATUS_LABELS: Record<ContractStatus, string> = {
   REJECTED: 'Rejected',
 };
 
+const recentColumns: Column<ContractSummary>[] = [
+  {
+    key: 'contract',
+    header: 'Contract',
+    render: (c) => (
+      <>
+        <Link to={`/contracts/${c.id}`} onClick={(e) => e.stopPropagation()} tabIndex={-1}>
+          {c.contract_number}
+        </Link>
+        <span className="cell-sub">{c.title}</span>
+      </>
+    ),
+  },
+  { key: 'status', header: 'Status', render: (c) => <StatusPill status={c.status} /> },
+  {
+    key: 'updated',
+    header: 'Updated',
+    render: (c) => (
+      <time className="muted" dateTime={c.updated_at} title={formatDateTime(c.updated_at)}>
+        {formatRelative(c.updated_at)}
+      </time>
+    ),
+  },
+];
+
 export function DashboardPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const focus = user ? FOCUS_BY_ROLE[user.role] : {};
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -118,21 +149,24 @@ export function DashboardPage() {
             )}
           </section>
 
-          <section className="dashboard-section" aria-labelledby="recent-heading">
-            <h2 id="recent-heading">Recently updated contracts</h2>
-            {dashboard.recent_contracts.length === 0 ? (
-              <p className="muted">No recent contracts.</p>
-            ) : (
-              <ul className="dashboard-list card">
-                {dashboard.recent_contracts.map((contract) => (
-                  <li key={contract.id}>
-                    <Link to={`/contracts/${contract.id}`}>{contract.contract_number} · {contract.title}</Link>
-                    <StatusPill status={contract.status} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <div className="dashboard-split">
+            <section className="dashboard-section" aria-labelledby="recent-heading">
+              <h2 id="recent-heading">Recently updated contracts</h2>
+              <DataTable
+                label="Recently updated contracts"
+                columns={recentColumns}
+                rows={dashboard.recent_contracts}
+                rowKey={(c) => c.id}
+                emptyMessage="No recent contracts."
+                onRowClick={(c) => navigate(`/contracts/${c.id}`)}
+              />
+            </section>
+
+            <section className="dashboard-section" aria-labelledby="ending-heading">
+              <h2 id="ending-heading">Renewals &amp; expiries</h2>
+              <EndingSoonTable contracts={dashboard.ending_soon} />
+            </section>
+          </div>
         </>
       )}
     </section>

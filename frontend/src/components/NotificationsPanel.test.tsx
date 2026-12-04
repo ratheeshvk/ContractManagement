@@ -22,6 +22,7 @@ const dashboard = {
   },
   my_pending: [],
   recent_contracts: [],
+  ending_soon: [],
 };
 
 async function openBell(name: string | RegExp = /Notifications/) {

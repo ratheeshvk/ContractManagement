@@ -160,11 +160,27 @@ export interface ContractSummary {
   updated_at: string;
 }
 
+/** An Active contract ending within 90 days: it auto-renews, or it expires. */
+export interface EndingContract {
+  id: string;
+  contract_number: string;
+  title: string;
+  supplier: string;
+  owner: Person;
+  end_date: string;
+  notice_days: number;
+  auto_renew: boolean;
+  /** Last day to give notice: end_date - notice_days. */
+  notice_date: string;
+  days_left: number;
+}
+
 export interface Dashboard {
   unread_notifications: number;
   counts_by_status: Record<ContractStatus, number>;
   my_pending: PendingApproval[];
   recent_contracts: ContractSummary[];
+  ending_soon: EndingContract[];
 }
 
 export interface Notification {
