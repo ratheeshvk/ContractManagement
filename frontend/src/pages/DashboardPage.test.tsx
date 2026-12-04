@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { errorResponse, jsonResponse, renderApp, signedInAs } from '../test/utils';
-import type { ContractSummary, Notification, PendingApproval, Role } from '../type';
+import type { ContractSummary, EndingContract, Notification, PendingApproval, Role } from '../type';
 
 const pending: PendingApproval = {
   id: 'approval-1', contract_id: 'contract-1', contract_number: 'NS-2001',
@@ -25,7 +25,16 @@ const dashboard = {
   },
   my_pending: [pending],
   recent_contracts: [recent],
+  ending_soon: [] as EndingContract[],
 };
+
+const ending = (
+  number: string, days_left: number, auto_renew: boolean, notice_days = 30,
+): EndingContract => ({
+  id: `id-${number}`, contract_number: number, title: `Title ${number}`, supplier: 'Acme',
+  owner: { id: 'u1', name: 'Arun Kumar' }, end_date: '2027-03-01', notice_days, auto_renew,
+  notice_date: '2027-01-30', days_left,
+});
 
 const notifications: Notification[] = ['n1', 'n2'].map((id) => ({
   id, type: 'STEP_ASSIGNED', contract_id: 'contract-1', contract_number: 'NS-2001',
@@ -110,6 +119,43 @@ describe('Dashboard', () => {
     expect(approved).toHaveClass('is-clear');
     expect(approved).not.toHaveTextContent('Your focus');
     expect(approved).toHaveTextContent('All clear');
+  });
+
+  it('shows recently updated and ending-soon contracts side by side, filtered by type and window', async () => {
+    signedInAs('PROCUREMENT', {
+      'GET /api/dashboard': () => jsonResponse({
+        ...dashboard,
+        ending_soon: [ending('NS-3001', 12, true), ending('NS-3002', 45, false), ending('NS-3003', 80, true)],
+      }),
+      'GET /api/approvals/pending': () => jsonResponse([]),
+    });
+    renderApp('/');
+
+    const recentTable = await screen.findByRole('table', { name: 'Recently updated contracts' });
+    expect(within(recentTable).getByRole('link', { name: 'NS-2002' })).toHaveAttribute('href', '/contracts/contract-2');
+
+    const section = screen.getByRole('region', { name: 'Renewals & expiries' });
+    const table = within(section).getByRole('table', { name: 'Renewals and expiries' });
+    const numbers = () => within(table).queryAllByRole('link').map((a) => a.textContent);
+    expect(numbers()).toEqual(['NS-3001', 'NS-3002', 'NS-3003']);
+    expect(within(table).getAllByText('Auto-renews')).toHaveLength(2);
+    expect(within(table).getByText('Expires')).toBeInTheDocument();
+    expect(within(table).getByText('in 12 d')).toHaveClass('waiting-red');
+
+    await userEvent.click(within(section).getByRole('button', { name: 'Expiring (1)' }));
+    expect(numbers()).toEqual(['NS-3002']);
+
+    await userEvent.click(within(section).getByRole('button', { name: /^Renewing/ }));
+    await userEvent.click(within(section).getByRole('button', { name: '30 days' }));
+    expect(numbers()).toEqual(['NS-3001']);
+    expect(within(section).getByRole('button', { name: 'Expiring (0)' })).toBeInTheDocument();
+    expect(within(table).getByText('Notice period passed')).toBeInTheDocument();
+  });
+
+  it('says so when nothing ends in the window', async () => {
+    signedInAs('REQUESTER', { 'GET /api/dashboard': () => jsonResponse(dashboard) });
+    renderApp('/');
+    expect(await screen.findByText('No active contracts end in the next 90 days.')).toBeInTheDocument();
   });
 
   it('shows an error and allows retry', async () => {
