@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FocusEvent, type MouseEvent, type SubmitEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import * as api from '../api';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
@@ -47,6 +47,7 @@ export function ContractFormPage() {
   const { id } = useParams<{ id: string }>();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const toast = useToast();
 
@@ -134,11 +135,22 @@ export function ContractFormPage() {
   }, [dirty]);
 
   const cancelTo = isEdit && id ? `/contracts/${id}` : '/contracts';
+  /** Opened from the detail page: go back to it so it isn't stacked twice and its Back link still works. */
+  const returnBack = isEdit && (location.state as { returnBack?: boolean } | null)?.returnBack === true;
+
+  function returnToDetail(detail: string) {
+    if (returnBack) navigate(-1);
+    else navigate(detail);
+  }
 
   function handleCancel(e: MouseEvent) {
-    if (!dirty) return;
-    e.preventDefault();
-    setConfirmLeave(true);
+    if (dirty) {
+      e.preventDefault();
+      setConfirmLeave(true);
+    } else if (returnBack) {
+      e.preventDefault();
+      navigate(-1);
+    }
   }
 
   function handleBlur(e: FocusEvent<HTMLFormElement>) {
@@ -287,13 +299,13 @@ export function ContractFormPage() {
         return;
       }
       toast.success(`${number} submitted for approval`);
-      navigate(detail);
+      returnToDetail(detail);
       return;
     }
 
     if (isEdit) {
       toast.success('Changes saved');
-      navigate(detail);
+      returnToDetail(detail);
     } else if (file) {
       navigate(detail, { state: { notice: 'Draft saved with its document. Submit it when you’re ready.' } });
     } else {
@@ -672,7 +684,7 @@ export function ContractFormPage() {
         confirmLabel="Leave"
         tone="danger"
         onCancel={() => setConfirmLeave(false)}
-        onConfirm={() => navigate(cancelTo)}
+        onConfirm={() => returnToDetail(cancelTo)}
       >
         <p>Your changes to this contract will be lost.</p>
       </ConfirmDialog>

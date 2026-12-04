@@ -3,6 +3,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import * as api from '../api';
 import { ApiError } from '../api';
 import { useAuth } from '../auth/useAuth';
+import { BackLink } from '../components/BackLink';
 import { Banner } from '../components/Banner';
 import { ActionBar } from '../components/contract/ActionBar';
 import { AuditTrailTab } from '../components/contract/AuditTrailTab';
@@ -191,10 +192,10 @@ export function ContractDetailPage() {
         onSubmitted={handleSubmitted}
         onConflictRefresh={refreshQuietly}
       />
-      <Link to={`/contracts/${contract.id}/edit`} className="btn btn-secondary">
+      <Link to={`/contracts/${contract.id}/edit`} state={{ returnBack: true }} className="btn btn-secondary">
         Edit
       </Link>
-      <Link to="?tab=documents" className="btn btn-secondary">
+      <Link to="?tab=documents" replace className="btn btn-secondary">
         Upload…
       </Link>
       {canDelete(user, contract) && <DeleteDraftButton contract={contract} />}
@@ -219,6 +220,7 @@ export function ContractDetailPage() {
 
   return (
     <div className="page" style={{ gap: 'var(--space-4)' }}>
+      {!cameFromApprovals && <BackLink fallback="/contracts" />}
       <ReviewQueueNav contractId={contract.id} fromQueue={cameFromApprovals} />
       {navState?.notice && <Banner tone="info">{navState.notice}</Banner>}
       {submitBanner && <Banner tone="info">{submitBanner}</Banner>}
