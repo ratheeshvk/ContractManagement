@@ -25,9 +25,24 @@ function AppShellContent() {
   const notifications = useNotifications(user?.id, location.pathname);
   const { pending, error: pendingCountError } = usePendingApprovals();
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const pendingCount = pending?.length ?? null;
   const menuRef = useRef<HTMLDivElement>(null);
+  const navButtonRef = useRef<HTMLButtonElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const unread = notifications.unreadCount;
+
+  useEffect(() => {
+    if (!navOpen) return;
+    sidebarRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setNavOpen(false);
+      navButtonRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [navOpen]);
 
   useEffect(() => {
     if (!notificationsOpen) return;
@@ -49,7 +64,8 @@ function AppShellContent() {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
+      {navOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setNavOpen(false)} />}
+      <aside id="app-sidebar" ref={sidebarRef} className={`sidebar${navOpen ? ' is-open' : ''}`}>
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">N</span>
           Northstar CLM
@@ -61,6 +77,7 @@ function AppShellContent() {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              onClick={() => setNavOpen(false)}
             >
               <span>{item.label}</span>
               {item.to === '/approvals' && pendingCount !== null && (
@@ -85,6 +102,14 @@ function AppShellContent() {
 
       <div className="main">
         <header className="topbar">
+          <button type="button" ref={navButtonRef} className="bell-button nav-toggle"
+            aria-label="Menu" aria-expanded={navOpen} aria-controls="app-sidebar"
+            onClick={() => setNavOpen((open) => !open)}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor"
+                strokeWidth="1.8" strokeLinecap="round" />
+            </svg>
+          </button>
           <span className="spacer" />
           <div className="notification-menu" ref={menuRef}>
             <button type="button" className="bell-button"

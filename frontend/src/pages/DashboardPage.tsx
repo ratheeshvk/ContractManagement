@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getDashboard } from '../api';
+import { REVIEWER_ROLES } from '../auth/roles';
 import { useAuth } from '../auth/useAuth';
 import { DataTable, type Column } from '../components/DataTable';
 import { EndingSoonTable } from '../components/EndingSoonTable';
+import { PageHeader } from '../components/PageHeader';
 import { StatusPill } from '../components/StatusPill';
 import {
   CONTRACT_STATUSES, type ContractStatus, type ContractSummary, type Dashboard, type Role,
@@ -63,6 +65,25 @@ const recentColumns: Column<ContractSummary>[] = [
   },
 ];
 
+/** The one thing each role most often starts from the dashboard. Reviewers only get one when work is waiting. */
+function primaryAction(role: Role, dashboard: Dashboard | null): ReactNode {
+  if (role === 'REQUESTER') {
+    return <Link to="/contracts/new" className="btn btn-primary">+ New contract</Link>;
+  }
+  if (role === 'AUDITOR') {
+    return <Link to="/audit" className="btn btn-primary">Open audit log</Link>;
+  }
+  if (REVIEWER_ROLES.includes(role) && dashboard && dashboard.my_pending.length > 0) {
+    const oldest = [...dashboard.my_pending].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+    return (
+      <Link to={`/contracts/${oldest.contract_id}`} state={{ from: '/approvals' }} className="btn btn-primary">
+        Review next ({dashboard.my_pending.length})
+      </Link>
+    );
+  }
+  return null;
+}
+
 export function DashboardPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -86,12 +107,12 @@ export function DashboardPage() {
 
   return (
     <section className="page dashboard" aria-labelledby="dashboard-heading">
-      <header className="page-header">
-        <div>
-          <h1 id="dashboard-heading">Dashboard</h1>
-          <p className="muted">Your work at a glance.</p>
-        </div>
-      </header>
+      <PageHeader
+        headingId="dashboard-heading"
+        title="Dashboard"
+        description="Your work at a glance."
+        actions={user ? primaryAction(user.role, dashboard) : null}
+      />
 
       {error && (
         <div className="error-panel" role="alert">

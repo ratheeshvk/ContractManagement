@@ -102,6 +102,43 @@ describe('Dashboard', () => {
     }
   });
 
+  it('offers a requester + New contract and an auditor the audit log', async () => {
+    signedInAs('REQUESTER', { 'GET /api/dashboard': () => jsonResponse({ ...dashboard, my_pending: [] }) });
+    const { unmount } = renderApp('/');
+    expect(await screen.findByRole('link', { name: '+ New contract' })).toHaveAttribute('href', '/contracts/new');
+    expect(screen.queryByRole('link', { name: /Review next/ })).not.toBeInTheDocument();
+    unmount();
+
+    signedInAs('AUDITOR', { 'GET /api/dashboard': () => jsonResponse({ ...dashboard, my_pending: [] }) });
+    renderApp('/');
+    expect(await screen.findByRole('link', { name: 'Open audit log' })).toHaveAttribute('href', '/audit');
+    expect(screen.queryByRole('link', { name: '+ New contract' })).not.toBeInTheDocument();
+  });
+
+  it('sends a reviewer to their oldest pending approval', async () => {
+    const older = { ...pending, id: 'approval-0', contract_id: 'contract-0',
+      created_at: new Date(Date.now() - 9 * 86400000).toISOString() };
+    signedInAs('FINANCE', {
+      'GET /api/dashboard': () => jsonResponse({ ...dashboard, my_pending: [pending, older] }),
+      'GET /api/approvals/pending': () => jsonResponse([pending, older]),
+    });
+    renderApp('/');
+
+    expect(await screen.findByRole('link', { name: 'Review next (2)' })).toHaveAttribute('href', '/contracts/contract-0');
+    expect(screen.queryByRole('link', { name: '+ New contract' })).not.toBeInTheDocument();
+  });
+
+  it('shows a reviewer no primary action when nothing is waiting', async () => {
+    signedInAs('LEGAL', {
+      'GET /api/dashboard': () => jsonResponse({ ...dashboard, my_pending: [] }),
+      'GET /api/approvals/pending': () => jsonResponse([]),
+    });
+    renderApp('/');
+
+    expect(await screen.findByText('No pending approvals.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Review next/ })).not.toBeInTheDocument();
+  });
+
   it('does not spotlight a focus status with nothing in it', async () => {
     signedInAs('PROCUREMENT', {
       'GET /api/dashboard': () => jsonResponse({

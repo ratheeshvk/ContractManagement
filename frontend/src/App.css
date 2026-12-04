@@ -616,8 +616,25 @@ textarea.input { height: auto; padding: var(--space-2) var(--space-3); resize: v
 .audit-detail dt { font-weight: 600; }
 .audit-detail dd { margin: 0; }
 
+/* ---- Mobile navigation: the sidebar becomes a drawer opened from the top bar ---- */
+.nav-toggle, .sidebar-backdrop { display: none; }
+
 @media (max-width: 768px) {
   .shell { grid-template-columns: 1fr; }
-  .sidebar { display: none; }
+  .nav-toggle { display: grid; }
+  .sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: min(260px, 85vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform var(--transition), visibility 0s linear 150ms;
+  }
+  /* Visible at once on open so the first link can take focus; hidden only after the slide-out. */
+  .sidebar.is-open { transform: none; visibility: visible; box-shadow: var(--shadow-raised); transition: transform var(--transition); }
+  .sidebar-backdrop { display: block; position: fixed; inset: 0; z-index: 30; background: var(--overlay); }
+  .topbar { padding: 0 var(--space-4); }
+  .content { padding: var(--space-4); }
   .preview-grid, .swatches { grid-template-columns: 1fr 1fr; }
 }
